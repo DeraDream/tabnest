@@ -27,8 +27,8 @@ def generate(ipa, repository, expected_version):
         if plugin['NSExtension']['NSExtensionPointIdentifier'] != 'com.apple.Safari.web-extension':
             raise ValueError('Not a Safari web extension')
         manifest = json.loads(package.read(extension + 'manifest.json'))
-        for resource in [manifest['action']['default_popup'], *manifest['background']['scripts'],
-                         'panel.html', 'manager.css', 'manager.js', 'tabs.js', 'content.js']:
+        for resource in ['manager.html', manifest['action']['default_icon'], *manifest['background']['scripts'],
+                         *manifest['content_scripts'][0]['js'], 'manager.css', 'manager.js', 'tabs.js']:
             package.getinfo(extension + resource)
     assets = f'{site}/releases/download/v{version}'
     icon = assets + '/icon.png'

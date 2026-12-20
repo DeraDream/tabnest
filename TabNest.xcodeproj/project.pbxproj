@@ -67,10 +67,6 @@
 			isa = PBXBuildFile;
 			fileRef = CA642A22686971B261B60DE8 /* manifest.json */;
 		};
-		A5DEA3AD4318D1C2B101C21C /* panel.html */ = {
-			isa = PBXBuildFile;
-			fileRef = 7CE945E49F2C7C79951CB126 /* panel.html */;
-		};
 		666FC6CD69E6DA8A9BCA2F9A /* tabs.js */ = {
 			isa = PBXBuildFile;
 			fileRef = 42F303D921A0231D2A21CC1C /* tabs.js */;
@@ -202,12 +198,6 @@
 			path = manifest.json;
 			sourceTree = "<group>";
 		};
-		7CE945E49F2C7C79951CB126 /* panel.html */ = {
-			isa = PBXFileReference;
-			lastKnownFileType = text.html;
-			path = panel.html;
-			sourceTree = "<group>";
-		};
 		42F303D921A0231D2A21CC1C /* tabs.js */ = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.javascript;
@@ -284,7 +274,6 @@
 				77CD985D506CA81B7141E17D /* manager.html */,
 				555A0B0ED92EB1792499F42F /* manager.js */,
 				CA642A22686971B261B60DE8 /* manifest.json */,
-				7CE945E49F2C7C79951CB126 /* panel.html */,
 				42F303D921A0231D2A21CC1C /* tabs.js */,
 				405380CA61D6B7A5B026C519 /* toolbar.svg */,
 			);
@@ -427,7 +416,6 @@
 				B96B5711FAF837FACC301363 /* manager.html */,
 				9B9FF8FEF26FDDBA197F86BA /* manager.js */,
 				F169F0026A85BAE8AFE47364 /* manifest.json */,
-				A5DEA3AD4318D1C2B101C21C /* panel.html */,
 				666FC6CD69E6DA8A9BCA2F9A /* tabs.js */,
 				E8EBB66269EEAD9C70B66E93 /* toolbar.svg */,
 			);

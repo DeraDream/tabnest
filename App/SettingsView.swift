@@ -12,9 +12,9 @@ struct SettingsView: View {
                 Picker("默认打开方式", selection: Binding(get: { prefs.mode }, set: {
                     model.send(Command(action: .configure, mode: $0))
                 })) {
-                    Label("弹窗", systemImage: "rectangle.bottomhalf.inset.filled").tag(Preferences.Mode.panel)
-                    Label("独立页面", systemImage: "rectangle.on.rectangle").tag(Preferences.Mode.page)
-                }.pickerStyle(.inline)
+                    Text("弹窗").tag(Preferences.Mode.panel)
+                    Text("独立页面").tag(Preferences.Mode.page)
+                }.pickerStyle(.segmented)
             } header: {
                 Text("Safari 管理界面")
             } footer: {
@@ -29,7 +29,7 @@ struct SettingsView: View {
                 })) {
                     Text("左侧").tag(Preferences.Edge.left)
                     Text("右侧").tag(Preferences.Edge.right)
-                }.disabled(!prefs.floating)
+                }.pickerStyle(.segmented).disabled(!prefs.floating)
             } header: {
                 Text("网页快捷入口")
             } footer: {

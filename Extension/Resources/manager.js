@@ -1,9 +1,27 @@
 'use strict';
-const panel = window !== top || !location.pathname.endsWith('/manager.html');
+async function tabNestSend(type, data = {}) {
+  const request = browser.runtime.sendMessage({ type, ...data });
+  // An idle Safari background process can disappear mid-request. Never retry writes.
+  const waitLimit = ['entry', 'launch', 'tabs', 'page', 'resume'].includes(type) ||
+    ['load', 'preferences'].includes(data.command?.action);
+  let timer;
+  try {
+    const reply = await (waitLimit ? Promise.race([request, new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('连接页匣超时，请重试。')), 10000);
+    })]) : request);
+    if (reply?.disabled) throw new Error('请切换到普通 Safari 窗口。');
+    if (!reply || reply.error) throw new Error(reply?.error || '页匣扩展未响应，请重试。');
+    return reply;
+  } finally { clearTimeout(timer); }
+}
+
+// The same renderer runs in a private shadow tree or in an extension-owned document.
+// Never bind a panel to the webpage's <main> or change its body or navigation.
+function mountTabNest(main, onDismiss) {
+const panel = !!onDismiss;
 const page = !panel && location.hash.startsWith('#page');
 const popup = !panel && !page;
-const $ = selector => document.querySelector(selector);
-const main = $('main');
+const send = tabNestSend;
 const paths = {
   layers: 'M7 4a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2z M3 8v11a2 2 0 0 0 2 2h11 M11 7h7 M11 11h4',
   expand: 'M14 3h7v7 M21 3l-8 8 M10 21H3v-7 M3 21l8-8',
@@ -35,13 +53,13 @@ function button(label, action, glyph = '', classes = '') {
   node.type = 'button';
   node.setAttribute('aria-label', label);
   if (glyph) node.prepend(icon(glyph));
-  node.onclick = () => run(action);
+  node.onclick = event => { if (event.isTrusted) run(action); };
   return node;
 }
 
 let library, tabs = [], activeView = 'tabs', workspaceID = null;
 let order = 'natural', duplicates = false, selecting = false, selected = new Set();
-let busy = false, toastTimer, loaded = false;
+let busy = false, toastTimer, loaded = false, unavailable = 0;
 const current = () => library.workspaces.find(space => space.id === workspaceID);
 const list = el('section', 'list');
 const tools = el('div', 'tools');
@@ -50,11 +68,6 @@ const search = el('input');
 const dialog = el('dialog');
 const toast = el('output');
 const navigation = el('nav');
-const send = async (type, data = {}) => {
-  const reply = await browser.runtime.sendMessage({ type, ...data });
-  if (!reply || reply.error || reply.disabled) throw new Error(reply?.error || '此浏览环境不可用，请切换到普通 Safari 窗口。');
-  return reply;
-};
 async function command(action, fields = {}) {
   library = await send('library', { command: { action, ...fields } });
 }
@@ -69,12 +82,13 @@ async function run(action) {
   busy = true;
   try { await action(); }
   catch (error) {
-    if (dialog.open) dialog.querySelector('.error').textContent = error.message;
+    const errorField = dialog.open && dialog.querySelector('.error');
+    if (errorField) errorField.textContent = error.message;
     else notify(error.message);
   } finally { busy = false; }
 }
 function dismiss() {
-  if (panel) parent.postMessage('tabnest-close', '*');
+  if (panel) onDismiss();
   else if (popup) window.close();
 }
 function resetSelection() { selecting = false; selected.clear(); }
@@ -94,12 +108,16 @@ async function expand() {
   dismiss();
 }
 function shell() {
-  document.body.className = page ? 'page' : panel ? 'panel' : 'popup';
+  if (!panel) document.body.className = page ? 'page' : 'popup';
   const header = el('header');
-  const mark = el('span', 'mark');
-  mark.append(icon('layers'));
-  header.append(mark, el('h1', '', '页匣'), button('刷新', refresh, 'refresh', 'icon'),
-    button('打开方式', settings, 'settings', 'icon'));
+  // Safari supplies the popup title and its own Done button.
+  if (popup) header.append(navigation);
+  else {
+    const mark = el('span', 'mark');
+    mark.append(icon('layers'));
+    header.append(mark, el('h1', '', '页匣'));
+  }
+  header.append(button('刷新', refresh, 'refresh', 'icon'), button('打开方式', settings, 'settings', 'icon'));
   if (!page) header.append(button('在独立页面打开', expand, 'expand', 'icon'));
   if (panel) {
     header.append(button('收起', dismiss, 'close', 'icon'));
@@ -123,7 +141,7 @@ function shell() {
   toast.hidden = true;
   toast.setAttribute('role', 'status');
   list.replaceChildren(el('p', '', '正在读取标签页…'));
-  main.replaceChildren(header, navigation, field, tools, list, footer, dialog, toast);
+  main.replaceChildren(header, ...(popup ? [] : [navigation]), field, tools, list, footer, dialog, toast);
 }
 function modal(title, description, controls, confirm, action, danger = false, cancel = '取消') {
   const actions = el('div', 'actions');
@@ -139,25 +157,45 @@ function choice(options, value, label) {
   select.setAttribute('aria-label', label);
   return select;
 }
+function segments(label, options, value) {
+  const group = el('fieldset', 'segments');
+  const track = el('div', 'track');
+  group.append(el('legend', '', label), track);
+  for (const [key, text] of options) {
+    const item = el('label');
+    const radio = el('input');
+    radio.type = 'radio'; radio.name = label; radio.value = key; radio.checked = key === value;
+    item.append(radio, el('span', '', text));
+    track.append(item);
+  }
+  return group;
+}
 function settings() {
   const prefs = library.preferences;
-  const mode = choice([['panel', '弹窗 · 留在当前网页'], ['page', '独立页面 · 复用管理页']], prefs.mode, '默认打开方式');
-  const edge = choice([['right', '悬浮按钮 · 右侧'], ['left', '悬浮按钮 · 左侧'], ['off', '隐藏悬浮按钮']], prefs.floating ? prefs.edge : 'off', '悬浮按钮');
+  const mode = segments('默认打开方式', [['panel', '弹窗'], ['page', '独立页面']], prefs.mode);
+  const edge = segments('按钮位置', [['left', '左侧'], ['right', '右侧']], prefs.edge);
+  const toggle = el('label', 'switch-row', '显示悬浮按钮');
+  const floating = el('input');
+  floating.type = 'checkbox'; floating.setAttribute('role', 'switch'); floating.checked = prefs.floating;
+  toggle.append(floating);
+  floating.onchange = () => { edge.disabled = !floating.checked; };
+  edge.disabled = !floating.checked;
+  const controls = [mode, toggle, edge];
   const restore = choice([['', '恢复已隐藏的网站…'], ...prefs.hiddenHosts.map(host => [host, host])], '', '恢复悬浮按钮');
-  modal('默认打开方式', '下次从悬浮按钮或 Safari 扩展菜单打开时生效。更改悬浮按钮后请刷新网页。',
-    prefs.hiddenHosts.length ? [mode, edge, restore] : [mode, edge], '完成', async () => {
-      const patch = { mode: mode.value, floating: edge.value !== 'off' };
-      if (patch.floating) patch.edge = edge.value;
-      if (restore.value) patch.showHost = restore.value;
-      await command('configure', patch);
-      dialog.close(); render(); notify('已更新打开方式');
-    });
+  if (prefs.hiddenHosts.length) controls.push(restore);
+  modal('界面设置', '打开方式下次生效。更改悬浮按钮后可刷新网页。', controls, '完成', async () => {
+    const patch = { mode: mode.querySelector(':checked').value, floating: floating.checked,
+      edge: edge.querySelector(':checked').value };
+    if (restore.value) patch.showHost = restore.value;
+    await command('configure', patch);
+    dialog.close(); render(); notify('设置已保存');
+  });
 }
 function closeTabs(items, saved = false) {
   modal(saved ? '已保存到工作区' : `关闭 ${items.length} 个标签页？`,
     `${saved ? '是否关闭原来的 ' + items.length + ' 个标签页？' : ''}未提交的表单可能丢失。固定标签和网址已变化的页面会跳过。`,
     [], '关闭标签页', async () => {
-      const skipped = await TabList.close(browser.tabs, items);
+      const { skipped } = await send('close', { tabs: items });
       dialog.close(); resetSelection(); await refresh();
       notify(skipped ? `跳过或未能关闭 ${skipped} 个标签页` : '已关闭标签页');
     }, true, saved ? '保留原页' : '取消');
@@ -179,18 +217,11 @@ function save(items) {
     });
 }
 async function activate(tab) {
-  if (!TabList.same(tab, await browser.tabs.get(tab.id))) {
-    await refresh(); throw new Error('标签页已变化，请重新选择。');
-  }
-  await browser.tabs.update(tab.id, { active: true });
+  await send('activate', { tab });
   dismiss();
 }
 async function restore(items, active) {
-  let failed = 0;
-  for (const item of items) {
-    if (!TabList.host(item.url)) { failed++; continue; }
-    try { await browser.tabs.create({ url: item.url, active }); } catch { failed++; }
-  }
+  const { failed } = await send('restore', { urls: items.map(item => item.url), active });
   if (active && !failed) return dismiss();
   dialog.close(); await refresh();
   notify(failed ? `${failed} 个网页未能打开` : `已在后台打开 ${items.length} 个网页`);
@@ -248,7 +279,17 @@ function renderTabs() {
     sort.onchange = () => { order = sort.value; render(); };
     const filter = button('重复', () => { duplicates = !duplicates; render(); }, '', duplicates ? 'filter on' : 'filter');
     filter.setAttribute('aria-pressed', String(duplicates));
-    tools.append(el('span', 'count', `${results.length} 项`), filter, sort, button('选择', () => { selecting = true; render(); }));
+    const count = results.length === tabs.length ? `${tabs.length} 项` : `${results.length} / ${tabs.length} 项`;
+    const scope = button(count, () => {
+      const detail = unavailable ? ` Safari 另有 ${unavailable} 项未返回网址，请检查网站权限。` : '';
+      dialog.replaceChildren(el('h2', '', '当前窗口'),
+        el('p', '', `可管理 ${tabs.length} 项，当前显示 ${results.length} 项。只统计当前窗口中可读取网址的普通网页，不含无痕页、浏览器内部页面和页匣自身。${detail}`),
+        button('知道了', () => dialog.close(), '', 'soft'));
+      dialog.showModal();
+    }, '', 'count scope');
+    scope.setAttribute('aria-label', `当前窗口：${count}，查看统计范围`);
+    if (unavailable) scope.append(el('span', 'warning', 'ⓘ'));
+    tools.append(scope, filter, sort, button('选择', () => { selecting = true; render(); }));
   }
   for (const tab of results) {
     const host = TabList.host(tab.url);
@@ -294,10 +335,16 @@ function render() {
   if (isTabs) renderTabs(); else renderSpaces();
   list.scrollTop = y;
 }
-async function refresh() {
-  const [all] = await Promise.all([browser.tabs.query({ currentWindow: true }), command('load')]);
+let tabRequest = 0;
+async function refresh(tabsOnly = false) {
+  const revision = ++tabRequest;
+  const [result] = await Promise.all([send('tabs'), tabsOnly ? null : command('load')]);
+  if (revision !== tabRequest || !main.isConnected) return;
+  // Background updates must not swallow user taps or replace a confirmation dialog.
+  if (tabsOnly && (busy || dialog.open || document.hidden)) return;
   const previous = tabs;
-  tabs = all.filter(TabList.readable);
+  tabs = result.tabs;
+  unavailable = result.unavailable;
   for (const id of selected) {
     const before = previous.find(t => t.id === id);
     if (!before || !tabs.some(t => TabList.same(before, t))) selected.delete(id);
@@ -316,38 +363,57 @@ async function resume() {
 }
 async function start() {
   if (globalThis.browser?.extension?.inIncognitoContext) throw new Error('请切换到普通 Safari 窗口。');
-  if (panel) {
-    if (window === top || !globalThis.browser?.tabs?.query) throw new Error('请从页匣悬浮按钮打开面板。');
-    const { allowed } = await send('authorize', { token: location.hash.slice(1) });
-    if (!allowed) throw new Error('面板已失效，请重新打开。');
-    parent.postMessage('tabnest-ready', '*');
-  }
-  let pageUnavailable = false;
-  if (popup) {
-    const prefs = await send('library', { command: { action: 'preferences' } });
-    if (prefs.mode === 'page') {
-      try { await send('page'); dismiss(); return; }
-      catch { pageUnavailable = true; }
-    }
-  }
+  // The background chooses the presentation before opening the UI. A popup
+  // never redirects: iOS can leave the system sheet up even after window.close().
   shell();
   main.inert = true;
   try { await refresh(); } finally { main.inert = false; }
-  if (pageUnavailable) notify('无法打开独立页面，已切换到弹窗。');
   if (page) await resume();
   loaded = true;
 }
 function boot() {
   start().catch(error => {
-    if (panel && !main.contains(list) && window !== top) { parent.postMessage('tabnest-fallback', '*'); return; }
-    main.replaceChildren(el('p', 'error', error.message), button(panel ? '收起' : '重试', panel ? dismiss : boot, panel ? 'close' : 'refresh', 'soft'));
+    const actions = el('div', 'actions');
+    actions.append(button('重试', boot, 'refresh', 'primary'));
+    if (panel) actions.append(button('收起', dismiss, 'close', 'soft'));
+    main.replaceChildren(el('p', 'error', error.message), actions);
   });
 }
-document.addEventListener('visibilitychange', () => {
-  if (page && loaded && !document.hidden && !dialog.open) run(refresh);
-});
-window.addEventListener('hashchange', async () => {
-  if (!page || !loaded) return;
-  try { dialog.close(); await refresh(); await resume(); } catch (error) { notify(error.message); }
-});
+let refreshTimer;
+function scheduleRefresh() {
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(() => {
+    if (!loaded || !main.isConnected || document.hidden || dialog.open) return;
+    if (busy) return;
+    refresh(true).catch(error => notify(error.message));
+  }, 180);
+}
+function onVisible() {
+  if (!document.hidden && loaded && !dialog.open) run(refresh);
+}
+dialog.addEventListener('close', scheduleRefresh);
+document.addEventListener('visibilitychange', onVisible);
+if (!panel) {
+  for (const name of ['onActivated', 'onCreated', 'onRemoved', 'onUpdated', 'onMoved', 'onAttached', 'onDetached']) {
+    browser.tabs?.[name]?.addListener(scheduleRefresh);
+  }
+  window.addEventListener('focus', scheduleRefresh);
+  window.addEventListener('pageshow', event => { if (event.persisted) onVisible(); });
+}
+if (page) {
+  window.addEventListener('hashchange', async () => {
+    if (!loaded) return;
+    try { dialog.close(); await refresh(); await resume(); } catch (error) { notify(error.message); }
+  });
+}
 boot();
+return () => {
+  clearTimeout(toastTimer);
+  clearTimeout(refreshTimer);
+  document.removeEventListener('visibilitychange', onVisible);
+};
+}
+
+if (window === top && location.href.split('#')[0] === browser.runtime.getURL('manager.html')) {
+  mountTabNest(document.querySelector('main'));
+}

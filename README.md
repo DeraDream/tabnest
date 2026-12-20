@@ -34,10 +34,10 @@ https://raw.githubusercontent.com/DeraDream/tabnest/source/source.json
 
 - **启用页匣**：轻点引导页的设置按钮。iOS 26.2+ 使用 SafariServices 直达已安装扩展的详情，并在返回 App 时查询启用状态。旧版 iOS 尝试打开 Safari 设置，若仅打开系统或页匣设置，请返回设置首页并按按钮下的路径操作。是否允许访问某个网站仍需单独确认。
 
-- **弹窗**：网页悬浮按钮在网页内展开底部面板；点遮罩、关闭或下划标题栏收起。Safari 扩展菜单则使用系统弹窗。网站阻止嵌入或面板未能初始化时，悬浮入口尝试改开管理页。
-- **独立页面**：尝试复用当前窗口中的管理标签页。弹窗右上的展开按钮可临时切换到管理页；查询、选择和滚动位置通过一次性内存令牌传递，后台被系统回收或超时后可能丢失。设置也可在扩展右上角的调节按钮中修改。
+- **弹窗**：网页悬浮按钮在网页内展开底部面板；点遮罩、关闭或下划标题栏收起。Safari 扩展菜单则使用系统弹窗。面板不需要嵌入 iframe。加载失败时可以重试或收起，不会自动切换标签。网页内面板使用封闭的 Shadow DOM，但网页仍可能在捕获阶段监听按键。输入敏感搜索词或工作区名称时，建议使用扩展菜单弹窗或独立管理页。
+- **独立页面**：后台直接打开或复用触发窗口中的管理标签页，不通过系统弹窗跳转。弹窗右上的展开按钮可临时切换到管理页；查询、选择和滚动位置通过一次性内存令牌传递，后台被系统回收或超时后可能丢失。设置也可在扩展右上角的调节按钮中修改。
 - **悬浮入口**：上下拖动调整当前网页中的位置，长按后点“在此网站隐藏页匣”。在 App 的设置中恢复。系统页面和未授权网站没有该按钮，仍可尝试 Safari 扩展菜单。
-- **管理**：列出 Safari 返回的当前窗口中明确标记为非无痕、具有可读 HTTP(S) 网址且无内嵌凭据的标签。搜索、筛选完全相同的网址、按标题或域名排序。点标签切换，点“选择”批量保存或关闭。全选只影响当前筛选结果，已选数量包含被后续搜索隐藏的项目。
+- **管理**：列出 Safari 返回的当前窗口中明确标记为非无痕、具有可读 HTTP(S) 网址且无内嵌凭据的标签。点左侧数量查看本次统计范围和缺少网址的项数；筛选时显示“匹配项 / 可管理项”。搜索、筛选完全相同的网址、按标题或域名排序。点标签切换，点“选择”批量保存或关闭。全选只影响当前筛选结果，已选数量包含被后续搜索隐藏的项目。
 - **安全关闭**：保存成功才显示是否关闭原页，不默认关闭。关闭前逐个重新核对标签 ID、窗口和网址，跳过固定页和已变化页面。Safari 没有提供原子性的“核对并关闭”操作，未提交的表单仍有丢失风险。
 - **工作区**：保存标题、完整网址和顺序，不保存网页正文、表单或浏览进度。同一工作区内按完整网址去重。扩展可单独或批量重新打开，主 App 用系统默认处理方式逐个打开。App 中可重命名、左滑删除工作区或移除单页。这些操作不会关闭 Safari 标签。
 
@@ -48,7 +48,7 @@ https://raw.githubusercontent.com/DeraDream/tabnest/source/source.json
 - `App/`：SwiftUI 工作区、设置和引导。
 - `Shared/Library.swift`：Swift 命令、数据校验、跨进程文件锁和原子写入。
 - `Extension/SafariWebExtensionHandler.swift`：Safari 原生消息处理器。
-- `Extension/Resources/`：Safari 必需的 HTML/CSS/JavaScript。`background.js` 负责入口选择、临时授权和原生消息；`content.js` 提供悬浮按钮；`manager.js` 与 `tabs.js` 复用弹窗及页面的交互逻辑。
+- `Extension/Resources/`：Safari 必需的 HTML/CSS/JavaScript。`background.js` 负责入口选择、标签页操作和原生消息；`content.js` 提供悬浮按钮和隔离的面板；`manager.js` 与 `tabs.js` 复用弹窗及页面的交互逻辑。
 
 ## 测试和边界
 
@@ -56,10 +56,11 @@ https://raw.githubusercontent.com/DeraDream/tabnest/source/source.json
 # Swift 5.9+、Node.js 20+，无需 iOS SDK 的逻辑和语法检查
 bash Tests/run.sh
 
-# 可选：安装 Playwright 到本地，运行模拟 Safari API 的 Chromium 交互测试
+# 可选：安装 Playwright 到本地，运行模拟扩展 API 的浏览器交互测试
 npm install --no-save --package-lock=false playwright
-npx playwright install chromium
+npx playwright install chromium webkit
 node Tests/smoke.cjs
+BROWSER=webkit node Tests/smoke.cjs
 
 # 在安装了 iOS SDK 的 Mac 上构建模拟器版本
 xcodebuild -project TabNest.xcodeproj -scheme TabNest -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
@@ -69,7 +70,7 @@ Linux 测试不会对 SwiftUI、SafariServices 或签名进行 iOS SDK 类型检
 
 真机验收优先检查：
 
-- 在主 App 和扩展分别更改默认模式，验证两个入口；反复打开不额外创建管理页，展开时保留选择。
-- 验证 Safari 网站授权范围、内嵌扩展页权限、受限页面回退、网页滚动、横竖屏和键盘遮挡。
+- 在主 App 和扩展分别更改默认模式，验证两个入口；独立模式不应出现“正在连接”的系统弹窗。反复打开不额外创建管理页，展开时保留选择。
+- 验证 Safari 网站授权范围、禁止嵌入 iframe 的网站、点击不触发原网页操作、拖动与长按、加载失败重试、横竖屏和键盘遮挡。
 - 从 Safari 保存后回主 App 查看；杀掉两个进程并再次打开，确认数据未丢失。
 - 多标签组、配置文件、无痕和固定标签的可见性；保存失败不出现关闭询问，网址已变化的标签不关闭。
