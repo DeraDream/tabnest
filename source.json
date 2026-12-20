@@ -1,0 +1,47 @@
+{
+  "name": "TabNest · 页匣",
+  "identifier": "com.deradream.TabNest.source",
+  "website": "https://github.com/DeraDream/tabnest",
+  "subtitle": "DeraDream 的 Safari 工具",
+  "iconURL": "https://github.com/DeraDream/tabnest/releases/download/v1.0.0/icon.png",
+  "tintColor": "087F73",
+  "apps": [
+    {
+      "name": "页匣 · TabNest",
+      "bundleIdentifier": "com.deradream.TabNest",
+      "developerName": "DeraDream",
+      "subtitle": "Safari 标签与工作区管理",
+      "localizedDescription": "Safari 标签页搜索、批量整理和工作区。重签安装请务必保留 Safari 扩展。",
+      "iconURL": "https://github.com/DeraDream/tabnest/releases/download/v1.0.0/icon.png",
+      "tintColor": "087F73",
+      "category": "utilities",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "buildVersion": "1",
+          "date": "2026-12-20T04:53:59Z",
+          "localizedDescription": "Safari 标签页搜索、批量整理和工作区。重签安装请务必保留 Safari 扩展。",
+          "downloadURL": "https://github.com/DeraDream/tabnest/releases/download/v1.0.0/TabNest.ipa",
+          "minOSVersion": "17.0",
+          "size": 922944,
+          "sha256": "942a80605f60d15b983c25edbb7c65770636d53b73a0df41e3103fd3aaebd983"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [
+          {
+            "name": "com.apple.security.application-groups"
+          }
+        ],
+        "privacy": []
+      },
+      "version": "1.0.0",
+      "versionDate": "2026-12-20T04:53:59Z",
+      "versionDescription": "Safari 标签页搜索、批量整理和工作区。重签安装请务必保留 Safari 扩展。",
+      "downloadURL": "https://github.com/DeraDream/tabnest/releases/download/v1.0.0/TabNest.ipa",
+      "size": 922944,
+      "screenshotURLs": []
+    }
+  ],
+  "news": []
+}
