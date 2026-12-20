@@ -3,7 +3,7 @@
   "identifier": "com.deradream.TabNest.source",
   "website": "https://github.com/DeraDream/tabnest",
   "subtitle": "DeraDream 的 Safari 工具",
-  "iconURL": "https://github.com/DeraDream/tabnest/releases/download/v1.0.2/icon.png",
+  "iconURL": "https://github.com/DeraDream/tabnest/releases/download/v1.0.3/icon.png",
   "tintColor": "087F73",
   "apps": [
     {
@@ -12,19 +12,19 @@
       "developerName": "DeraDream",
       "subtitle": "Safari 标签与工作区管理",
       "localizedDescription": "Safari 标签页搜索、批量整理和工作区。重签安装请务必保留 Safari 扩展。",
-      "iconURL": "https://github.com/DeraDream/tabnest/releases/download/v1.0.2/icon.png",
+      "iconURL": "https://github.com/DeraDream/tabnest/releases/download/v1.0.3/icon.png",
       "tintColor": "087F73",
       "category": "utilities",
       "versions": [
         {
-          "version": "1.0.2",
-          "buildVersion": "3",
-          "date": "2026-12-20T09:09:23Z",
-          "localizedDescription": "修复悬浮按钮点击误触网页和弹窗加载失败后自动跳转的问题。独立页面模式直接打开或复用管理页，不再通过弹窗中转。统一标签读取范围，增加自动刷新与筛选计数。精简弹窗标题栏，设置改为分段选择。更新后请刷新已打开的网页。",
-          "downloadURL": "https://github.com/DeraDream/tabnest/releases/download/v1.0.2/TabNest.ipa",
+          "version": "1.0.3",
+          "buildVersion": "4",
+          "date": "2026-12-20T14:53:15Z",
+          "localizedDescription": "新增重复标签页提醒、按组预览与批量去重，保护当前页和固定页。重设计弹窗，网页面板可拖动顶部横条调节高度。工作区可快速暂存全部或其他标签页，保存后再确认关闭；支持保存时间、管理界面内的恢复提醒、JSON 备份导入导出，以及全部恢复成功后可选移除记录。保留原有工作区，更新后请刷新 Safari 已打开的网页。",
+          "downloadURL": "https://github.com/DeraDream/tabnest/releases/download/v1.0.3/TabNest.ipa",
           "minOSVersion": "17.0",
-          "size": 976879,
-          "sha256": "9335b3f03ba909975e04ac613f02867343c295aebabc906dbd4ce60f2a0605eb"
+          "size": 1019545,
+          "sha256": "a99a74015ce096a2eaeb5708f2836595626ed0e8d601cdfc6f2c1ddabc36fc6d"
         }
       ],
       "appPermissions": {
@@ -35,11 +35,11 @@
         ],
         "privacy": []
       },
-      "version": "1.0.2",
-      "versionDate": "2026-12-20T09:09:23Z",
-      "versionDescription": "修复悬浮按钮点击误触网页和弹窗加载失败后自动跳转的问题。独立页面模式直接打开或复用管理页，不再通过弹窗中转。统一标签读取范围，增加自动刷新与筛选计数。精简弹窗标题栏，设置改为分段选择。更新后请刷新已打开的网页。",
-      "downloadURL": "https://github.com/DeraDream/tabnest/releases/download/v1.0.2/TabNest.ipa",
-      "size": 976879,
+      "version": "1.0.3",
+      "versionDate": "2026-12-20T14:53:15Z",
+      "versionDescription": "新增重复标签页提醒、按组预览与批量去重，保护当前页和固定页。重设计弹窗，网页面板可拖动顶部横条调节高度。工作区可快速暂存全部或其他标签页，保存后再确认关闭；支持保存时间、管理界面内的恢复提醒、JSON 备份导入导出，以及全部恢复成功后可选移除记录。保留原有工作区，更新后请刷新 Safari 已打开的网页。",
+      "downloadURL": "https://github.com/DeraDream/tabnest/releases/download/v1.0.3/TabNest.ipa",
+      "size": 1019545,
       "screenshotURLs": []
     }
   ],
