@@ -6,21 +6,35 @@ const opening = new Map();
 let panelCSS;
 let popupMode;
 
+async function bounded(request, milliseconds) {
+  let timer;
+  try {
+    return await Promise.race([request, new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('Safari 暂未响应，请重试。')), milliseconds);
+    })]);
+  } finally { clearTimeout(timer); }
+}
+
 // Safari presents a configured popup *before* the background can handle a tap.
 // Remove it in page mode rather than trying to dismiss an already visible sheet.
 async function syncMenu(mode) {
   if (!browser.action?.setPopup || popupMode === mode) return;
   try {
-    await browser.action.setPopup({ popup: mode === 'page' ? '' : 'manager.html' });
+    await bounded(browser.action.setPopup({ popup: mode === 'page' ? '' : 'manager.html' }), 1200);
     popupMode = mode;
   } catch { popupMode = undefined; } // onClicked can still use the in-page panel.
 }
 
-async function native(command) {
+async function native(command, fromMenu = false) {
   const result = await browser.runtime.sendNativeMessage('com.deradream.TabNest', command);
   if (!result || result.error) throw new Error(result?.error || '未能连接页匣，请检查扩展是否启用。');
   const prefs = command.action === 'preferences' ? result : result.preferences;
-  if (prefs?.mode) await syncMenu(prefs.mode);
+  // Safari can stall setPopup while its sheet is being presented. A settings
+  // update must not block tab reads or the in-page panel waiting for that API.
+  if (prefs?.mode) {
+    const updating = syncMenu(prefs.mode);
+    if (fromMenu && prefs.mode === 'panel') await updating;
+  }
   return result;
 }
 
@@ -53,7 +67,9 @@ async function openPage(source, view) {
   if (previous && !view) return previous;
   const job = (async () => {
     if (previous) await previous;
-    const tabs = await windowTabs(source);
+    // An abandoned query must not hold the per-window lock forever or create
+    // a page long after the user was shown a timeout.
+    const tabs = await bounded(windowTabs(source), 3500);
     const existing = tabs.find(tab => !tab.incognito && isManager(tab));
     let url = pageURL;
     if (view) {
@@ -80,7 +96,7 @@ async function openPage(source, view) {
 async function menuClick(tab) {
   if (tab?.incognito || browser.extension?.inIncognitoContext) return;
   try {
-    const prefs = await native({ action: 'preferences' });
+    const prefs = await bounded(native({ action: 'preferences' }, true), 3000);
     if (prefs.mode === 'page') return await openPage(tab);
   } catch {
     // If the app or tab API failed, show a usable manager with a retry button.
@@ -152,7 +168,13 @@ async function handle(message, sender) {
   switch (message.type) {
     case 'entry': {
       const prefs = await native({ action: 'preferences' });
-      const config = { enabled: prefs.floating && !prefs.hiddenHosts.includes(message.host), edge: prefs.edge };
+      const config = { enabled: prefs.floating && !prefs.hiddenHosts.includes(message.host), edge: prefs.edge,
+        mode: prefs.mode, theme: prefs.theme ?? 'system' };
+      // Warm the stylesheet once per document. A tap can then mount the entire
+      // shell without waking Safari's background process or the native handler.
+      if (config.enabled && prefs.mode === 'panel' && message.needStyle) {
+        try { config.css = await panelStyle(); } catch { /* A tap can request the style again. */ }
+      }
       if (message.checkURL) {
         // A denied tabs query must not prevent the floating button from appearing.
         const duplicate = await findDuplicate(sender.tab, message.checkURL, prefs).catch(() => null);
@@ -160,6 +182,7 @@ async function handle(message, sender) {
       }
       return config;
     }
+    case 'panelStyle': return { css: await panelStyle() };
     case 'duplicate': return actOnDuplicate(sender.tab, message);
     case 'hide':
       await native({ action: 'configure', hideHost: new URL(sender.tab.url).hostname });
@@ -175,7 +198,17 @@ async function handle(message, sender) {
       pending.delete(message.token);
       return { view: item && item.until >= Date.now() ? item.view : null };
     }
-    case 'library': return native(message.command);
+    case 'library': {
+      const result = await native(message.command);
+      // The system popup can change the mode without causing visibilitychange
+      // in its underlying page. Refresh that page's cached entry configuration.
+      if (message.command.action === 'configure' && !sender.tab) {
+        browser.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
+          if (tab && TabList.readable(tab)) return browser.tabs.sendMessage(tab.id, { type: 'refreshEntry' });
+        }).catch(() => {});
+      }
+      return result;
+    }
     // Content scripts lack browser.tabs. Expose only the specific operations the UI needs.
     case 'tabs': {
       const all = await windowTabs(sender.tab);

@@ -88,7 +88,7 @@ function background(mode, settings = {}) {
     return { ok: true, text: () => '.panel { height: 100% }' };
   };
   vm.runInNewContext(fs.readFileSync(require.resolve('../Extension/Resources/background.js'), 'utf8'),
-    { browser, URL, crypto: webcrypto, TabList: tabs, fetch });
+    { browser, URL, crypto: webcrypto, TabList: tabs, fetch, setTimeout, clearTimeout });
   return { send: (message, tab = items[0]) => handle(message, { tab }), opened, calls, action, click, browser };
 }
 
@@ -244,6 +244,33 @@ test('restoring a workspace never drops data on partial, failed or unrequested c
   browser.tabs.create = async options => { if (options.url === urls[1]) throw Error('failed'); };
   assert.equal((await send(request)).failed, 1);
   assert.equal(calls.length, 0);
+});
+
+test('panel entry preloads styles once without waiting for Safari menu synchronization', async () => {
+  const { send, browser, opened, calls } = background('panel', { theme: 'dark' });
+  browser.action.setPopup = () => new Promise(() => {});
+  const config = await send({ type: 'entry', host: 'example.org', needStyle: true });
+  assert.equal(config.theme, 'dark');
+  assert.equal(config.mode, 'panel');
+  assert.match(config.css, /\.panel/);
+  assert.equal((await send({ type: 'entry', host: 'example.org', needStyle: false })).css, undefined);
+  assert.equal((await send({ type: 'entry', host: 'hidden.site', needStyle: true })).css, undefined);
+  assert.equal((await send({ type: 'panelStyle' })).css, config.css);
+  assert.equal(calls.length, 3);
+  assert.equal(opened.length, 0);
+});
+
+test('a stalled page query releases the window lock and cannot open a late second manager', async () => {
+  const { send, browser, opened } = background('page');
+  const query = browser.tabs.query;
+  let resume;
+  browser.tabs.query = () => new Promise(resolve => { resume = resolve; });
+  assert.match((await send({ type: 'page' })).error, /未响应/);
+  browser.tabs.query = query;
+  assert.equal((await send({ type: 'page' })).page, true);
+  resume([]);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(opened.length, 1);
 });
 
 test('panel launch needs no iframe, token or new tab', async () => {

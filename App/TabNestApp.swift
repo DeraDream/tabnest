@@ -1,7 +1,12 @@
 import SwiftUI
+import UIKit
 
 extension Color {
-    static let lagoon = Color(red: 0.02, green: 0.55, blue: 0.49)
+    static let skyAccent = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0.55, green: 0.79, blue: 1, alpha: 1)
+            : UIColor(red: 0.13, green: 0.41, blue: 0.74, alpha: 1)
+    })
 }
 
 @MainActor
@@ -30,10 +35,18 @@ struct TabNestApp: App {
     var body: some Scene {
         WindowGroup {
             if LibraryStore.groupDirectory == nil {
-                NavigationStack { SetupGuide().toolbar(.hidden, for: .navigationBar) }.tint(.lagoon)
+                NavigationStack { SetupGuide().toolbar(.hidden, for: .navigationBar) }.tint(.skyAccent)
             } else {
                 libraryTabs
             }
+        }
+    }
+
+    private var appearance: ColorScheme? {
+        switch model.library.preferences.theme {
+        case .system: return nil
+        case .light: return .light
+        case .dark: return .dark
         }
     }
 
@@ -45,7 +58,8 @@ struct TabNestApp: App {
                     .tabItem { Label("设置", systemImage: "gearshape.fill") }
             }
             .environmentObject(model)
-            .tint(.lagoon)
+            .tint(.skyAccent)
+            .preferredColorScheme(appearance)
             .onChange(of: phase, initial: true) { _, phase in
                 if phase == .active { model.send(Command(action: .load)) }
             }
@@ -68,7 +82,7 @@ struct WorkspaceList: View {
             if model.library.workspaces.isEmpty && query.isEmpty {
                 Section {
                     VStack(alignment: .leading, spacing: 14) {
-                        Image(systemName: "rectangle.stack.badge.plus").font(.largeTitle).foregroundStyle(Color.lagoon)
+                        Image(systemName: "rectangle.stack.badge.plus").font(.largeTitle).foregroundStyle(Color.skyAccent)
                         Text("把打开的网页收进工作区").font(.headline)
                         Text("在 Safari 的页匣中打开“工作区”，可快速暂存所有标签页，也可以手动选择要保留的网页。")
                             .font(.subheadline).foregroundStyle(.secondary)
@@ -86,8 +100,8 @@ struct WorkspaceList: View {
                             WorkspaceView(id: workspace.id, query: workspace.name.localizedCaseInsensitiveContains(query) ? "" : query)
                         } label: {
                             HStack(spacing: 14) {
-                                Image(systemName: "folder.fill").font(.title3).foregroundStyle(Color.lagoon)
-                                    .frame(width: 46, height: 46).background(Color.lagoon.opacity(0.1), in: RoundedRectangle(cornerRadius: 14))
+                                Image(systemName: "folder.fill").font(.title3).foregroundStyle(Color.skyAccent)
+                                    .frame(width: 46, height: 46).background(Color.skyAccent.opacity(0.1), in: RoundedRectangle(cornerRadius: 14))
                                 VStack(alignment: .leading, spacing: 5) {
                                     Text(workspace.name).font(.headline).lineLimit(1)
                                     if let saved = workspace.savedAt {

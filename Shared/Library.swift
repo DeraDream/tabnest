@@ -8,6 +8,8 @@ import Glibc
 struct Preferences: Codable, Equatable {
     enum Mode: String, Codable { case panel, page }
     enum Edge: String, Codable { case left, right }
+    enum Theme: String, Codable { case system, light, dark }
+    var theme: Theme = .system
     var mode: Mode = .panel
     var floating = true
     var edge: Edge = .right
@@ -21,9 +23,10 @@ struct Preferences: Codable, Equatable {
 }
 
 extension Preferences {
-    // v1.0.2 and earlier have no duplicate settings. Keep existing workspaces readable.
+    // New settings are optional on disk so existing libraries remain readable.
     init(from decoder: Decoder) throws {
         let data = try decoder.container(keyedBy: CodingKeys.self)
+        theme = try data.decodeIfPresent(Theme.self, forKey: .theme) ?? .system
         mode = try data.decode(Mode.self, forKey: .mode)
         floating = try data.decode(Bool.self, forKey: .floating)
         edge = try data.decode(Edge.self, forKey: .edge)
@@ -77,6 +80,7 @@ struct Command: Codable {
     var name: String?
     var pages: [SavedPage]?
     var url: String?
+    var theme: Preferences.Theme?
     var mode: Preferences.Mode?
     var floating: Bool?
     var edge: Preferences.Edge?
@@ -127,6 +131,7 @@ extension Library {
                 preferences.mutedHosts.append(host)
             }
             if let host = command.unmuteHost { preferences.mutedHosts.removeAll { $0 == host } }
+            if let theme = command.theme { preferences.theme = theme }
             if let mode = command.mode { preferences.mode = mode }
             if let edge = command.edge { preferences.edge = edge }
             if let floating = command.floating { preferences.floating = floating }

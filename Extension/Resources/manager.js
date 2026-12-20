@@ -1,24 +1,51 @@
 'use strict';
 async function tabNestSend(type, data = {}) {
-  const request = browser.runtime.sendMessage({ type, ...data });
-  // An idle Safari background process can disappear mid-request. Never retry writes.
-  const waitLimit = ['entry', 'launch', 'tabs', 'page', 'resume'].includes(type) ||
-    ['load', 'preferences'].includes(data.command?.action);
-  let timer;
-  try {
-    const reply = await (waitLimit ? Promise.race([request, new Promise((_, reject) => {
-      timer = setTimeout(() => reject(new Error('连接页匣超时，请重试。')), 10000);
-    })]) : request);
-    if (reply?.disabled) throw new Error('请切换到普通 Safari 窗口。');
-    if (!reply || reply.error) throw new Error(reply?.error || '页匣扩展未响应，请重试。');
+  // Only retry idempotent reads. A timed-out create/close/restore may already
+  // have succeeded in Safari even if its reply never reaches the caller.
+  const read = ['entry', 'panelStyle', 'tabs'].includes(type) ||
+    (type === 'library' && ['load', 'preferences'].includes(data.command?.action));
+  const timed = read || ['page', 'launch', 'resume'].includes(type);
+  for (let attempt = 0; ; attempt++) {
+    let timer, reply;
+    try {
+      const payload = { type, ...data };
+      // Optional duplicate detection should never prevent the entry from appearing.
+      if (attempt && type === 'entry') { payload.checkURL = null; payload.needStyle = false; }
+      const request = browser.runtime.sendMessage(payload);
+      reply = await (timed ? Promise.race([request, new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('连接页匣超时，请重试。')), read ? (attempt ? 3500 : 1600) : 6000);
+      })]) : request);
+      if (!reply || reply.error) throw new Error(reply?.error || '页匣扩展未响应，请重试。');
+    } catch (error) {
+      if (!read || attempt) throw error;
+      await new Promise(resolve => setTimeout(resolve, 100));
+      continue;
+    } finally { clearTimeout(timer); }
+    if (reply.disabled) throw new Error('请切换到普通 Safari 窗口。');
     return reply;
-  } finally { clearTimeout(timer); }
+  }
+}
+
+// Set the resolved appearance inside our own shadow tree, never on the website.
+function tabNestTheme(root, initial = 'system') {
+  const media = matchMedia('(prefers-color-scheme: dark)');
+  let preference = initial;
+  function apply() {
+    root.dataset.theme = preference === 'system' ? (media.matches ? 'dark' : 'light') : preference;
+  }
+  media.addEventListener('change', apply);
+  apply();
+  return {
+    set(value) { preference = value || 'system'; apply(); },
+    destroy() { media.removeEventListener('change', apply); }
+  };
 }
 
 // The same renderer runs in a private shadow tree or in an extension-owned document.
 // Never bind a panel to the webpage's <main> or change its body or navigation.
-function mountTabNest(main, onDismiss, bindGrip) {
+function mountTabNest(main, onDismiss, bindGrip, initialTheme, onPreferences) {
 const panel = !!onDismiss;
+const theme = tabNestTheme(panel ? main.parentElement : document.documentElement, initialTheme);
 const page = !panel && location.hash.startsWith('#page');
 const popup = !panel && !page;
 const send = tabNestSend;
@@ -74,6 +101,10 @@ const toast = el('output');
 const navigation = el('nav');
 async function command(action, fields = {}) {
   library = await send('library', { command: { action, ...fields } });
+  if (main.isConnected) {
+    theme.set(library.preferences.theme);
+    if (action === 'configure') onPreferences?.(library.preferences);
+  }
 }
 function notify(message) {
   clearTimeout(toastTimer);
@@ -140,7 +171,9 @@ function shell() {
   toolbar.replaceChildren(field, tools);
   toast.hidden = true;
   toast.setAttribute('role', 'status');
-  list.replaceChildren(el('p', '', '正在读取标签页…'));
+  const loading = el('div', 'loading', '正在读取标签页…');
+  loading.setAttribute('role', 'status');
+  list.replaceChildren(loading);
   main.replaceChildren(...(panel ? [grip] : []), header, ...(page ? [navigation] : []), toolbar, summaryBar, list, footer, dialog, toast);
 }
 function modal(title, description, controls, confirm, action, danger = false, cancel = '取消') {
@@ -180,7 +213,10 @@ function settings() {
   toggle.append(floating);
   floating.onchange = () => { edge.disabled = !floating.checked; };
   edge.disabled = !floating.checked;
-  const controls = [mode, toggle, edge];
+  const appearance = segments('外观', [['system', '跟随系统'], ['light', '日间'], ['dark', '暗黑']], prefs.theme ?? 'system');
+  appearance.onchange = () => theme.set(appearance.querySelector(':checked').value);
+  dialog.addEventListener('close', () => theme.set(library.preferences.theme), { once: true });
+  const controls = [appearance, mode, toggle, edge];
   const restore = choice([['', '恢复已隐藏的网站…'], ...prefs.hiddenHosts.map(host => [host, host])], '', '恢复悬浮按钮');
   if (prefs.hiddenHosts.length) controls.push(restore);
   const details = el('details', 'duplicates');
@@ -211,9 +247,11 @@ function settings() {
   const unmute = choice([['', '恢复已排除的网站…'], ...muted.map(host => [host, host])], '', '恢复重复页提醒');
   if (muted.length) details.append(unmute);
   controls.push(details);
-  modal('页匣设置', '下次打开时生效。已打开的网页请刷新。', controls, '完成', async () => {
+  modal('页匣设置', '轻点外观可预览，点完成保存。', controls, '完成', async () => {
     const patch = { mode: mode.querySelector(':checked').value, floating: floating.checked,
       edge: edge.querySelector(':checked').value };
+    const selectedTheme = appearance.querySelector(':checked').value;
+    if (selectedTheme !== (prefs.theme ?? 'system')) patch.theme = selectedTheme;
     const duplicateMode = behavior.querySelector(':checked').value;
     if (duplicateMode !== selectedMode) patch.duplicateMode = duplicateMode;
     if (rule.value !== prefs.duplicateRule) patch.duplicateRule = rule.value;
@@ -526,10 +564,22 @@ function render() {
 let tabRequest = 0;
 async function refresh(tabsOnly = false) {
   const revision = ++tabRequest;
-  const [result] = await Promise.all([send('tabs'), tabsOnly ? null : command('load')]);
+  const [result, snapshot] = await Promise.all([send('tabs'),
+    tabsOnly ? null : send('library', { command: { action: 'load' } })]);
   if (revision !== tabRequest || !main.isConnected) return;
-  // Background updates must not swallow user taps or replace a confirmation dialog.
-  if (tabsOnly && (busy || dialog.open || document.hidden)) return;
+  // Do not replace the target between pointerdown and click on a no-op refresh.
+  if (tabsOnly) {
+    if (busy || dialog.open || document.hidden) return;
+    if (result.unavailable === unavailable && result.tabs.length === tabs.length && result.tabs.every((t, i) => {
+      const before = tabs[i];
+      return t.id === before.id && t.windowId === before.windowId && t.url === before.url &&
+        t.title === before.title && t.active === before.active && t.pinned === before.pinned;
+    })) return;
+  }
+  if (snapshot) {
+    library = snapshot;
+    theme.set(library.preferences.theme);
+  }
   const previous = tabs;
   tabs = result.tabs;
   unavailable = result.unavailable;
@@ -554,17 +604,24 @@ async function start() {
   // The background chooses the presentation before opening the UI. A popup
   // never redirects: iOS can leave the system sheet up even after window.close().
   shell();
-  main.inert = true;
-  try { await refresh(); } finally { main.inert = false; }
+  // Even during a cold start the sheet must remain draggable and dismissible.
+  const controls = main.querySelectorAll('header button:not(.collapse), input');
+  for (const node of controls) node.disabled = true;
+  await refresh();
+  if (!main.isConnected) return;
   if (page) await resume();
+  for (const node of controls) node.disabled = false;
   loaded = true;
 }
 function boot() {
   start().catch(error => {
+    if (!main.isConnected) return;
     const actions = el('div', 'actions');
     actions.append(button('重试', boot, 'refresh', 'primary'));
     if (panel) actions.append(button('收起', dismiss, 'close', 'soft'));
-    main.replaceChildren(el('p', 'error', error.message), actions);
+    const failure = el('div', 'failure');
+    failure.append(icon('layers'), el('h2', '', '暂时无法读取标签页'), el('p', 'error', error.message), actions);
+    main.replaceChildren(failure);
   });
 }
 let refreshTimer;
@@ -596,6 +653,7 @@ if (page) {
 }
 boot();
 return () => {
+  theme.destroy();
   clearTimeout(toastTimer);
   clearTimeout(reminderTimer);
   clearTimeout(refreshTimer);

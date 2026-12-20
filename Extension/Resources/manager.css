@@ -1,10 +1,12 @@
 :root, .panel {
-  color-scheme: light dark;
-  --bg: #f4f7f8; --paper: #fff; --ink: #142d32; --muted: #657980; --line: #e1e9ec;
-  --a: #00786c; --soft: #def3ed; --wash: #e5ebee; --red: #b83140; --pink: #fbe9ec;
+  color-scheme: light;
+  --bg: #f1f6fe; --paper: #fff; --ink: #162d4a; --muted: #536b89; --line: #dbe7f6;
+  --a: #205fa7; --soft: #dceeff; --wash: #e1eaf7; --red: #b83140; --pink: #fbe9ec;
+  --sky: #aed7ff; --blue: #286bbb; --on-sky: #113d70; --glow: #e3f1ff;
+  accent-color: var(--blue);
   font: 15px -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   --gold: #895514; --sand: #fff1d5;
-  color: var(--ink); background: var(--bg); -webkit-text-size-adjust: 100%;
+  color: var(--ink); background: linear-gradient(170deg,var(--glow),var(--bg) 245px); -webkit-text-size-adjust: 100%;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent }
 body { margin: 0; min-width: 0 }
@@ -41,11 +43,11 @@ header { gap: 2px }
 header .collapse { border-radius: 50%; color: var(--a); background: var(--soft) }
 h1 { font-size: 21px; letter-spacing: .04em; margin: 0 0 0 8px; flex: 1 }
 .mark, .tile, .tick { display: grid; place-items: center; flex: none }
-.mark { width: 34px; height: 34px; border-radius: 11px; color: white; background: linear-gradient(140deg,#14b29a,#006459) }
+.mark { width: 34px; height: 34px; border-radius: 11px; color: white; background: linear-gradient(140deg,#91cfff,#347ce0) }
 .icon { width: 40px; color: var(--ink); padding: 0 }
 nav { border-radius: 14px; padding: 4px; background: var(--wash) }
 nav button { flex: 1; min-height: 34px; color: var(--muted); border-radius: 10px }
-nav .active { background: var(--paper); color: var(--a); box-shadow: 0 1px 4px #0b293512 }
+nav .active { background: var(--sky); color: var(--on-sky); box-shadow: 0 1px 4px #13478512; font-weight: 650 }
 nav .due::after { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #ed9140 }
 .toolbar { display: flex; flex: none; gap: 7px; align-items: center }
 .stacked { flex-direction: column; align-items: stretch; gap: 0 }
@@ -66,12 +68,12 @@ input { font-size: 16px; color: var(--ink); height: 42px; width: 100%; outline: 
 .scope { font-size: 12px; font-weight: 500; padding: 0 4px; gap: 3px; min-height: 38px }
 .warning { color: var(--a); font-size: 15px }
 .tools button:first-child + .count { text-align: center }
-.summary-bar { flex: none; display: flex; align-items: center; background: var(--soft); border-radius: 14px; padding: 3px }
+.summary-bar { flex: none; display: flex; align-items: center; background: var(--soft); border-radius: 15px; padding: 3px; box-shadow: inset 0 0 0 1px var(--line) }
 .summary-bar:empty, .counter:empty { display: none }
 .summary-bar button { flex: 1; gap: 7px; font-size: 14px }
 .summary-bar svg { width: 17px; height: 17px }
 .group-count { border-radius: 12px; padding: 2px 7px; background: var(--paper); font-size: 12px }
-.clean { background: var(--paper); box-shadow: 0 1px 4px #0b293514 }
+.clean { background: var(--paper); box-shadow: 0 1px 4px #19447618; font-weight: 600 }
 .filter[aria-pressed=true] { font-weight: 650 }
 .review { max-height: 38dvh; overflow-y: auto; overscroll-behavior: contain }
 .review section { border-radius: 14px; background: var(--bg); padding: 4px 10px; margin-bottom: 8px }
@@ -79,7 +81,7 @@ input { font-size: 16px; color: var(--ink); height: 42px; width: 100%; outline: 
 .review small { white-space: normal; overflow-wrap: anywhere }
 .review .discard .badge { color: var(--red); background: var(--pink) }
 article.discard .badge { color: var(--gold); background: var(--sand) }
-article.retain { box-shadow: inset 3px 0 var(--a) }
+article.retain { box-shadow: inset 3px 0 #76b7fc }
 article.discard { box-shadow: inset 3px 0 #daaa51 }
 .space-name { flex: 1; text-align: center }
 .list { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; border-radius: 18px }
@@ -97,21 +99,30 @@ strong { font-weight: 600 }
 small { font-size: 13px; color: var(--muted); font-weight: 400; margin-top: 4px }
 .badge { border-radius: 7px; padding: 4px 7px; font-size: 12px; color: var(--a); background: var(--soft) }
 .tick { border-radius: 50%; border: 1.5px solid var(--muted); width: 22px; height: 22px }
-.tick.checked { border-color: var(--a); background: #087c70; color: white }
+.tick.checked { border-color: var(--blue); background: var(--blue); color: white }
 .tick svg { width: 16px }
 footer, .actions { gap: 10px }
 footer:empty { display: none }
 .primary, .soft, .danger { font-size: 15px; flex: 1; min-height: 46px; padding: 0 12px }
-.primary { background: #087c70; color: #fff }
+.primary { background: var(--sky); color: var(--on-sky); font-weight: 650 }
 .soft { color: var(--ink); background: var(--wash) }
 .danger { color: var(--red); background: var(--pink) }
 footer .primary { flex: 1.6 }
+.loading, .failure { text-align: center; margin: auto; padding: 22px 12px; color: var(--muted); overflow-wrap: anywhere }
+.failure { overflow: auto; width: min(100%, 350px) }
+.failure > svg { width: 38px; height: 38px; color: var(--a); margin-bottom: 10px }
+.failure h2 { color: var(--ink) }
+.loading { margin-top: 16px; font-size: 14px }
+.loading::before { content: ''; display: block; width: 22px; height: 22px; border-radius: 50%; margin: 0 auto 13px;
+  border: 3px solid var(--soft); border-top-color: var(--a); animation: loading 1s linear infinite }
+@keyframes loading { to { transform: rotate(1turn) } }
+@media (prefers-reduced-motion: reduce) { .loading::before { animation: none } }
 .empty { margin: 55px auto; max-width: 260px; text-align: center; color: var(--muted) }
 .empty svg { width: 34px; height: 34px; margin-bottom: 14px; stroke-width: 1.4 }
 .empty strong { color: var(--ink); font-size: 17px }
 dialog { border: 0; padding: 20px; border-radius: 22px; background: var(--paper); color: var(--ink); width: min(92%, 360px);
   max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain }
-dialog::backdrop { background: #0b202e66 }
+dialog::backdrop { background: #0b1e395e }
 dialog input, dialog select { width: 100%; height: 46px; padding: 0 12px; background: var(--bg); border: 1px solid var(--line);
   border-radius: 12px; margin: 4px 0; font-size: 16px }
 dialog input:focus { border-color: var(--a) }
@@ -131,13 +142,13 @@ dialog .download { display: block; padding: 10px 0; text-align: center; color: v
 .track label { flex: 1; position: relative; min-width: 0 }
 .track span { display: grid; place-items: center; min-height: 38px; border-radius: 10px; color: var(--muted) }
 .track input { position: absolute; inset: 0; margin: 0; height: 100%; opacity: 0; cursor: pointer }
-.track input:checked + span { color: var(--a); background: var(--paper); box-shadow: 0 1px 4px #0b29351a; font-weight: 600 }
+.track input:checked + span { color: var(--on-sky); background: var(--sky); box-shadow: 0 1px 4px #102d581a; font-weight: 600 }
 .track input:focus-visible + span, .switch-row input:focus-visible { outline: 2px solid var(--a) }
 .switch-row { display: flex; align-items: center; justify-content: space-between; min-height: 48px; margin: 4px 0 10px }
 .switch-row input { appearance: none; -webkit-appearance: none; padding: 3px; border: 0; width: 50px; height: 30px;
   background: var(--muted); border-radius: 16px; cursor: pointer }
 .switch-row input::after { content: ''; display: block; height: 24px; width: 24px; border-radius: 50%; background: white }
-.switch-row input:checked { background: #087c70 }
+.switch-row input:checked { background: var(--blue) }
 .switch-row input:checked::after { transform: translateX(20px) }
 @media (max-height: 500px) {
   dialog { padding: 15px 18px }
@@ -150,7 +161,7 @@ p { font-size: 14px; color: var(--muted); line-height: 1.55; overflow-wrap: anyw
 .error { color: var(--red) }
 .actions { margin-top: 18px }
 output { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); padding: 12px 18px;
-  width: max-content; max-width: 88%; border-radius: 14px; font-size: 14px; background: #142d32; color: white; pointer-events: none }
+  width: max-content; max-width: 88%; border-radius: 14px; font-size: 14px; background: var(--ink); color: var(--paper); pointer-events: none }
 @media (max-width: 350px), (max-height: 480px) {
   main, .page main { padding: 7px 10px; gap: 6px }
   .panel main { padding: 0 10px max(6px,env(safe-area-inset-bottom)); gap: 6px }
@@ -164,7 +175,13 @@ output { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); 
   .row { gap: 8px; padding: 10px 6px 10px 10px }
   article { min-height: 60px }
 }
-@media (prefers-color-scheme: dark) {
-  :root, .panel { --bg: #10191c; --paper: #1b292e; --ink: #eef5f5; --muted: #a6b9c1; --line: #2c3c42;
-    --a: #63deca; --soft: #103f3b; --wash: #28373b; --red: #ff9fad; --pink: #462931; --gold: #ffd38a; --sand: #493a23 }
+:root[data-theme=dark], .panel[data-theme=dark] {
+  color-scheme: dark;
+  --bg: #0d1625; --paper: #18263a; --ink: #eaf3ff; --muted: #a2b8d3; --line: #293e59;
+  --a: #a3d2ff; --soft: #1e3856; --wash: #22344c; --red: #ff9fad; --pink: #462931;
+  --sky: #9dceff; --blue: #4286d1; --on-sky: #092f59; --glow: #172a44; --gold: #ffd38a; --sand: #493a23;
 }
+[data-theme=dark] .tone0 { color: #b9c9ff; background: #283959 }
+[data-theme=dark] .tone1 { color: #ffcf96; background: #473729 }
+[data-theme=dark] .tone2 { color: #d3bcff; background: #352f55 }
+[data-theme=dark] .tone3 { color: #ffbad6; background: #472a42 }

@@ -8,6 +8,15 @@ struct SettingsView: View {
     var body: some View {
         let prefs = model.library.preferences
         Form {
+            Section("外观") {
+                Picker("主题", selection: Binding(get: { prefs.theme }, set: {
+                    model.send(Command(action: .configure, theme: $0))
+                })) {
+                    Text("跟随系统").tag(Preferences.Theme.system)
+                    Text("日间").tag(Preferences.Theme.light)
+                    Text("暗黑").tag(Preferences.Theme.dark)
+                }.pickerStyle(.segmented)
+            }
             Section {
                 Picker("默认打开方式", selection: Binding(get: { prefs.mode }, set: {
                     model.send(Command(action: .configure, mode: $0))
@@ -155,7 +164,7 @@ struct SetupGuide: View {
                         .font(.headline)
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity, minHeight: 54)
-                        .background(Color(red: 0.01, green: 0.46, blue: 0.41), in: RoundedRectangle(cornerRadius: 17))
+                        .background(Color(red: 0.12, green: 0.4, blue: 0.73), in: RoundedRectangle(cornerRadius: 17))
                     }
                     .disabled(opening)
                     .accessibilityHint(settingsPath)
@@ -172,7 +181,7 @@ struct SetupGuide: View {
         }
         .background {
             Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
-            LinearGradient(colors: [.lagoon.opacity(0.14), .clear], startPoint: .top, endPoint: .center)
+            LinearGradient(colors: [.skyAccent.opacity(0.14), .clear], startPoint: .top, endPoint: .center)
                 .ignoresSafeArea()
         }
         .navigationBarTitleDisplayMode(.inline)
@@ -194,13 +203,13 @@ struct SetupGuide: View {
                 .font(.system(size: 34, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 76, height: 76)
-                .background(LinearGradient(colors: [.mint, .lagoon, Color(red: 0, green: 0.34, blue: 0.32)],
+                .background(LinearGradient(colors: [Color(red: 0.62, green: 0.83, blue: 1), .blue, Color(red: 0.14, green: 0.36, blue: 0.7)],
                                            startPoint: .topLeading, endPoint: .bottomTrailing),
                             in: RoundedRectangle(cornerRadius: 22))
-                .shadow(color: .lagoon.opacity(0.18), radius: 12, y: 6)
+                .shadow(color: .skyAccent.opacity(0.18), radius: 12, y: 6)
                 .overlay(alignment: .bottomTrailing) {
                     Image(systemName: enabled == true ? "checkmark.circle.fill" : "safari.fill")
-                        .font(.system(size: 29)).foregroundStyle(enabled == true ? Color.lagoon : .blue)
+                        .font(.system(size: 29)).foregroundStyle(enabled == true ? Color.skyAccent : .blue)
                         .padding(3).background(.white, in: Circle()).offset(x: 8, y: 5)
                 }
                 .padding(.bottom, 10)
@@ -234,8 +243,8 @@ struct SetupGuide: View {
             Group {
                 if number == "checkmark" { Image(systemName: number) } else { Text(number) }
             }
-            .font(.subheadline.bold()).foregroundStyle(Color.lagoon)
-            .frame(width: 32, height: 32).background(Color.lagoon.opacity(0.12), in: Circle())
+            .font(.subheadline.bold()).foregroundStyle(Color.skyAccent)
+            .frame(width: 32, height: 32).background(Color.skyAccent.opacity(0.12), in: Circle())
             VStack(alignment: .leading, spacing: 5) {
                 Text(title).font(.headline)
                 Text(detail).font(.subheadline).foregroundStyle(.secondary).lineSpacing(3)

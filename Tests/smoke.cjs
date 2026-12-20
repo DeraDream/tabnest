@@ -62,7 +62,7 @@ const assets = path.resolve(__dirname, '../Extension/Resources');
         return library;
       }
     };
-    const context = vm.createContext({ browser: { tabs: api, runtime, action }, crypto: webcrypto, URL,
+    const context = vm.createContext({ browser: { tabs: api, runtime, action }, crypto: webcrypto, URL, setTimeout, clearTimeout,
       fetch: async url => ({ ok: true, text: async () => fs.readFileSync(path.join(assets, path.basename(url)), 'utf8') }) });
     for (const file of manifest.background.scripts) vm.runInContext(fs.readFileSync(path.join(assets, file), 'utf8'), context);
     await page.exposeFunction('message', message => {
@@ -71,7 +71,18 @@ const assets = path.resolve(__dirname, '../Extension/Resources');
     });
     await page.addInitScript(() => {
       // Simulate a content script: no direct tabs API. Expose shadow trees only to test locators.
-      window.browser = { runtime: { getURL: file => 'https://ext.test/' + file, sendMessage: window.message } };
+      window.browser = { runtime: { getURL: file => 'https://ext.test/' + file, sendMessage: request => {
+        if (request.type === 'launch') throw Error('Panel must not wait on launch');
+        if (request.type === 'tabs' && window.stallTabs > 0) {
+          window.stallTabs--;
+          return new Promise(() => {});
+        }
+        if (request.command?.action === 'load' && window.droppedLoad) {
+          window.droppedLoad = false;
+          return Promise.reject(new Error('Background suspended'));
+        }
+        return window.message(request);
+      } } };
       const attach = Element.prototype.attachShadow;
       Element.prototype.attachShadow = function (options) { return attach.call(this, { ...options, mode: 'open' }); };
     });
@@ -89,10 +100,17 @@ const assets = path.resolve(__dirname, '../Extension/Resources');
     const entry = page.getByRole('button', { name: '打开页匣，长按可隐藏' });
     const frame = page.locator('.panel');
     const click = (view, name) => view.getByRole('button', { name, exact: true }).click();
+    const pick = (root, name) => root.getByRole('radio', { name, exact: true }).check();
+    await entry.waitFor();
+    if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'entry.png') });
+    await page.evaluate(() => { window.stallTabs = 1; window.droppedLoad = true; });
     await entry.tap();
+    await frame.getByText('正在读取标签页…').waitFor({ timeout: 850 });
+    assert.equal(await frame.count(), 1);
     await frame.getByText('Apple Developer', { exact: true }).waitFor();
     await page.waitForTimeout(450);
-    assert.equal(messages.filter(type => type === 'launch').length, 1);
+    assert.equal(messages.filter(type => type === 'tabs').length, 1);
+    assert.ok(!messages.includes('launch') && !messages.includes('panelStyle'));
     assert.equal(page.frames().length, 1);
     assert.equal(await page.locator('body').getAttribute('class'), 'original');
     assert.equal(await page.locator('body > main').innerText(), '示例网页');
@@ -140,10 +158,44 @@ const assets = path.resolve(__dirname, '../Extension/Resources');
     await entry.click({ delay: 720 });
     await page.getByText('在此网站隐藏页匣').waitFor();
     await entry.click();
-    assert.equal(messages.filter(type => type === 'launch').length, 1);
+    assert.ok(await frame.count() === 0);
+    await page.evaluate(() => { window.stallTabs = 1; });
+    await entry.tap();
+    await frame.getByText('正在读取标签页…').waitFor();
+    await click(frame, '收起');
     await entry.tap();
     await frame.getByText('Apple Developer', { exact: true }).waitFor();
+    assert.equal(await frame.count(), 1);
     assert.ok((await frame.boundingBox()).height < 540);
+    await click(frame, '设置');
+    await pick(frame, '暗黑');
+    assert.equal(await frame.getAttribute('data-theme'), 'dark');
+    if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'theme.png') });
+    await click(frame, '取消');
+    await page.locator('.panel[data-theme=light]').waitFor();
+    await click(frame, '设置');
+    await pick(frame, '暗黑');
+    await click(frame, '完成');
+    await frame.getByText('设置已保存').waitFor();
+    assert.equal(library.preferences.theme, 'dark');
+    await click(frame, '收起');
+    await page.locator('#surface[data-theme=dark] #entry').waitFor();
+    if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'entry-dark.png') });
+    await entry.tap();
+    await frame.getByText('Apple Developer', { exact: true }).waitFor();
+    assert.equal(await frame.getAttribute('data-theme'), 'dark');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await click(frame, '设置');
+    await pick(frame, '日间');
+    await click(frame, '完成');
+    await frame.getByText('设置已保存').waitFor();
+    assert.equal(await frame.getAttribute('data-theme'), 'light');
+    await click(frame, '设置');
+    await pick(frame, '跟随系统');
+    await click(frame, '完成');
+    await page.locator('.panel[data-theme=dark]').waitFor();
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.locator('.panel[data-theme=light]').waitFor();
     await click(frame, '收起');
     failQuery = true;
     await entry.tap();
@@ -175,6 +227,7 @@ const assets = path.resolve(__dirname, '../Extension/Resources');
     await grip.tap();
     if (process.env.SHOTS) {
       await page.emulateMedia({ colorScheme: 'dark' });
+      await page.locator('.panel[data-theme=dark]').waitFor();
       await page.screenshot({ path: path.join(process.env.SHOTS, 'tall.png') });
       await page.emulateMedia({ colorScheme: 'light' });
     }
@@ -383,7 +436,25 @@ const assets = path.resolve(__dirname, '../Extension/Resources');
     await card.getByText('切换并关闭当前页').tap();
     await page.waitForTimeout(150);
     assert.ok(to.active && tabs.length === 1 && tabs[0] === to);
+    await visit();
+    await page.evaluate(() => { window.stallTabs = 2; });
+    await entry.tap();
+    await frame.getByText('连接页匣超时，请重试。').waitFor({ timeout: 6900 });
+    assert.equal(tabs.length, 1);
+    if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'timeout.png') });
+    await click(frame, '重试');
+    await frame.getByText('site.test', { exact: true }).first().waitFor();
+    await click(frame, '设置');
+    await pick(frame, '独立页面');
+    await click(frame, '完成');
+    await frame.getByText('设置已保存').waitFor();
+    await click(frame, '收起');
+    await entry.tap();
+    await entry.tap();
+    await page.waitForTimeout(200);
+    assert.equal(tabs.filter(t => t.url.includes('manager.html')).length, 1);
+    assert.equal(await frame.count(), 0);
     assert.deepEqual(errors, []);
-    console.log(`UI (${browser.browserType().name()}): entry, sheet resizing, duplicate cleanup, CSP, retry, workspaces, handoff, settings and reminders passed`);
+    console.log(`UI (${browser.browserType().name()}): entry, cold-start retry, theme preview/persistence, sheet resizing, duplicate cleanup, CSP, workspaces, handoff and reminders passed`);
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
