@@ -1,0 +1,567 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		9EB9746957C3DF5FC79703A3 /* TabNestApp.swift */ = {
+			isa = PBXBuildFile;
+			fileRef = 3E120837AF1E167937ABA955 /* TabNestApp.swift */;
+		};
+		CB71BB3FC2633C7BAAB83C1A /* SettingsView.swift */ = {
+			isa = PBXBuildFile;
+			fileRef = EEDE96C56CBAC202420A47BC /* SettingsView.swift */;
+		};
+		468A992247509238DC8A6137 /* Library.swift */ = {
+			isa = PBXBuildFile;
+			fileRef = 452DD7801481B6DCBE203458 /* Library.swift */;
+		};
+		124D4E4F052FAF1CEABCA343 /* Assets.xcassets */ = {
+			isa = PBXBuildFile;
+			fileRef = 28AAD1477D5182D66D4B03B3 /* Assets.xcassets */;
+		};
+		7B0EF36E963C1CEC7D3BAFE8 /* TabNestExtension.appex */ = {
+			isa = PBXBuildFile;
+			fileRef = 88A99D38096320E4F1E10D8F /* TabNestExtension.appex */;
+			settings = {
+				ATTRIBUTES = (
+					RemoveHeadersOnCopy,
+				);
+			};
+		};
+		34103EAB8E6CF7F12C332297 /* SafariWebExtensionHandler.swift */ = {
+			isa = PBXBuildFile;
+			fileRef = E80638DF0B35165B7B573779 /* SafariWebExtensionHandler.swift */;
+		};
+		E1FC95877AC0656B8100DC0A /* Library.swift */ = {
+			isa = PBXBuildFile;
+			fileRef = 452DD7801481B6DCBE203458 /* Library.swift */;
+		};
+		5258B3F38026A9A3E9B3AA0C /* background.js */ = {
+			isa = PBXBuildFile;
+			fileRef = 6E26760B966A94D338E350C9 /* background.js */;
+		};
+		D11BC9C1599E9B4B1D9A4249 /* content.js */ = {
+			isa = PBXBuildFile;
+			fileRef = BE8EBEA4978528539776C7FE /* content.js */;
+		};
+		ADACF6EDEB5D7E93BDBB3885 /* icon.png */ = {
+			isa = PBXBuildFile;
+			fileRef = D181AD4208E06AFB63D5E604 /* icon.png */;
+		};
+		4ABFA6ABDF84271035D3BCFA /* manager.css */ = {
+			isa = PBXBuildFile;
+			fileRef = 69E5BD326EB529C6E81B461A /* manager.css */;
+		};
+		B96B5711FAF837FACC301363 /* manager.html */ = {
+			isa = PBXBuildFile;
+			fileRef = 77CD985D506CA81B7141E17D /* manager.html */;
+		};
+		9B9FF8FEF26FDDBA197F86BA /* manager.js */ = {
+			isa = PBXBuildFile;
+			fileRef = 555A0B0ED92EB1792499F42F /* manager.js */;
+		};
+		F169F0026A85BAE8AFE47364 /* manifest.json */ = {
+			isa = PBXBuildFile;
+			fileRef = CA642A22686971B261B60DE8 /* manifest.json */;
+		};
+		A5DEA3AD4318D1C2B101C21C /* panel.html */ = {
+			isa = PBXBuildFile;
+			fileRef = 7CE945E49F2C7C79951CB126 /* panel.html */;
+		};
+		666FC6CD69E6DA8A9BCA2F9A /* tabs.js */ = {
+			isa = PBXBuildFile;
+			fileRef = 42F303D921A0231D2A21CC1C /* tabs.js */;
+		};
+		E8EBB66269EEAD9C70B66E93 /* toolbar.svg */ = {
+			isa = PBXBuildFile;
+			fileRef = 405380CA61D6B7A5B026C519 /* toolbar.svg */;
+		};
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		D799BAE6088A90139B415FCC /* proxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F6F4DA8D93E88A08220E03B7 /* Project */;
+			proxyType = 1;
+			remoteGlobalIDString = ACDED2624AA6C9524B3A5082;
+			remoteInfo = TabNestExtension;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		BE489A7AE058B482CE15F25D /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				7B0EF36E963C1CEC7D3BAFE8 /* TabNestExtension.appex */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		72B1E145FF31C363E2C55051 /* Config.xcconfig */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.xcconfig;
+			path = Config.xcconfig;
+			sourceTree = "<group>";
+		};
+		7B594B6DB375E1BF3F23CDD6 /* Info.plist */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.xml;
+			path = Info.plist;
+			sourceTree = "<group>";
+		};
+		452DD7801481B6DCBE203458 /* Library.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = Library.swift;
+			sourceTree = "<group>";
+		};
+		A989605C4044E6D62F28458B /* TabNest.entitlements */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.entitlements;
+			path = TabNest.entitlements;
+			sourceTree = "<group>";
+		};
+		3E120837AF1E167937ABA955 /* TabNestApp.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = TabNestApp.swift;
+			sourceTree = "<group>";
+		};
+		EEDE96C56CBAC202420A47BC /* SettingsView.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = SettingsView.swift;
+			sourceTree = "<group>";
+		};
+		28AAD1477D5182D66D4B03B3 /* Assets.xcassets */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = folder.assetcatalog;
+			path = Assets.xcassets;
+			sourceTree = "<group>";
+		};
+		E80638DF0B35165B7B573779 /* SafariWebExtensionHandler.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = SafariWebExtensionHandler.swift;
+			sourceTree = "<group>";
+		};
+		087DEFD7EA0EDBBE25ABA908 /* Info.plist */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.xml;
+			path = Info.plist;
+			sourceTree = "<group>";
+		};
+		6E26760B966A94D338E350C9 /* background.js */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.javascript;
+			path = background.js;
+			sourceTree = "<group>";
+		};
+		BE8EBEA4978528539776C7FE /* content.js */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.javascript;
+			path = content.js;
+			sourceTree = "<group>";
+		};
+		D181AD4208E06AFB63D5E604 /* icon.png */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = image.png;
+			path = icon.png;
+			sourceTree = "<group>";
+		};
+		69E5BD326EB529C6E81B461A /* manager.css */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.css;
+			path = manager.css;
+			sourceTree = "<group>";
+		};
+		77CD985D506CA81B7141E17D /* manager.html */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.html;
+			path = manager.html;
+			sourceTree = "<group>";
+		};
+		555A0B0ED92EB1792499F42F /* manager.js */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.javascript;
+			path = manager.js;
+			sourceTree = "<group>";
+		};
+		CA642A22686971B261B60DE8 /* manifest.json */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.json;
+			path = manifest.json;
+			sourceTree = "<group>";
+		};
+		7CE945E49F2C7C79951CB126 /* panel.html */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.html;
+			path = panel.html;
+			sourceTree = "<group>";
+		};
+		42F303D921A0231D2A21CC1C /* tabs.js */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.javascript;
+			path = tabs.js;
+			sourceTree = "<group>";
+		};
+		405380CA61D6B7A5B026C519 /* toolbar.svg */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = image.svg;
+			path = toolbar.svg;
+			sourceTree = "<group>";
+		};
+		AD22810C23F55D23E3CEB883 /* TabNest.app */ = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = TabNest.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		88A99D38096320E4F1E10D8F /* TabNestExtension.appex */ = {
+			isa = PBXFileReference;
+			explicitFileType = "wrapper.app-extension";
+			includeInIndex = 0;
+			path = TabNestExtension.appex;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		E4E477CDCD922F6686E3A5CC /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		2AEC29A2A29DC270C12D78BC /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		44C7E229889FE9D1BB841A79 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				452DD7801481B6DCBE203458 /* Library.swift */,
+				A989605C4044E6D62F28458B /* TabNest.entitlements */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		1C48CE29E4E135EE62951B22 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				3E120837AF1E167937ABA955 /* TabNestApp.swift */,
+				EEDE96C56CBAC202420A47BC /* SettingsView.swift */,
+				7B594B6DB375E1BF3F23CDD6 /* Info.plist */,
+				28AAD1477D5182D66D4B03B3 /* Assets.xcassets */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		A024F06580C79B7582C3806A /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				6E26760B966A94D338E350C9 /* background.js */,
+				BE8EBEA4978528539776C7FE /* content.js */,
+				D181AD4208E06AFB63D5E604 /* icon.png */,
+				69E5BD326EB529C6E81B461A /* manager.css */,
+				77CD985D506CA81B7141E17D /* manager.html */,
+				555A0B0ED92EB1792499F42F /* manager.js */,
+				CA642A22686971B261B60DE8 /* manifest.json */,
+				7CE945E49F2C7C79951CB126 /* panel.html */,
+				42F303D921A0231D2A21CC1C /* tabs.js */,
+				405380CA61D6B7A5B026C519 /* toolbar.svg */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		808671A998784154FE31F368 /* Extension */ = {
+			isa = PBXGroup;
+			children = (
+				E80638DF0B35165B7B573779 /* SafariWebExtensionHandler.swift */,
+				087DEFD7EA0EDBBE25ABA908 /* Info.plist */,
+				A024F06580C79B7582C3806A /* Resources */,
+			);
+			path = Extension;
+			sourceTree = "<group>";
+		};
+		FE0A091FDBFB3E9C31B7A1BD /* Products */ = {
+			isa = PBXGroup;
+			name = Products;
+			children = (
+				AD22810C23F55D23E3CEB883 /* TabNest.app */,
+				88A99D38096320E4F1E10D8F /* TabNestExtension.appex */,
+			);
+			sourceTree = "<group>";
+		};
+		E96857C58F716104CAEAD648 /* Root */ = {
+			isa = PBXGroup;
+			children = (
+				1C48CE29E4E135EE62951B22 /* App */,
+				808671A998784154FE31F368 /* Extension */,
+				44C7E229889FE9D1BB841A79 /* Shared */,
+				72B1E145FF31C363E2C55051 /* Config.xcconfig */,
+				FE0A091FDBFB3E9C31B7A1BD /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		B7A6171B14F0138046BA9494 /* TabNest */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = EE50B7F19D33046F4E29C676 /* TabNest */;
+			buildPhases = (
+				FB4059FF1B26DF2709B68397 /* Sources */,
+				E4E477CDCD922F6686E3A5CC /* Frameworks */,
+				4261E359A19519903515C441 /* Resources */,
+				BE489A7AE058B482CE15F25D /* Embed App Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				DE58E2B17C19600779694943 /* dependency */,
+			);
+			name = TabNest;
+			productName = TabNest;
+			productReference = AD22810C23F55D23E3CEB883 /* TabNest.app */;
+			productType = "com.apple.product-type.application";
+		};
+		ACDED2624AA6C9524B3A5082 /* TabNestExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CDBFAA3F9B7A3FFB6A7CD539 /* TabNestExtension */;
+			buildPhases = (
+				B755DF6BE7824DF2D8CAE319 /* Sources */,
+				2AEC29A2A29DC270C12D78BC /* Frameworks */,
+				A25D881F3A20E50BF4222DA4 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = TabNestExtension;
+			productName = TabNestExtension;
+			productReference = 88A99D38096320E4F1E10D8F /* TabNestExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		F6F4DA8D93E88A08220E03B7 /* Project */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					B7A6171B14F0138046BA9494 = {
+						CreatedOnToolsVersion = 16.0;
+						SystemCapabilities = {
+							com.apple.ApplicationGroups.iOS = {
+								enabled = 1;
+							};
+						};
+					};
+					ACDED2624AA6C9524B3A5082 = {
+						CreatedOnToolsVersion = 16.0;
+						SystemCapabilities = {
+							com.apple.ApplicationGroups.iOS = {
+								enabled = 1;
+							};
+						};
+					};
+				};
+			};
+			buildConfigurationList = 58BC0B3212E180EF4DCCBAEC /* Project */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = "zh-Hans";
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				"zh-Hans",
+				en,
+				Base,
+			);
+			mainGroup = E96857C58F716104CAEAD648 /* Root */;
+			productRefGroup = FE0A091FDBFB3E9C31B7A1BD /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				B7A6171B14F0138046BA9494 /* TabNest */,
+				ACDED2624AA6C9524B3A5082 /* TabNestExtension */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		4261E359A19519903515C441 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				124D4E4F052FAF1CEABCA343 /* Assets.xcassets */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A25D881F3A20E50BF4222DA4 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5258B3F38026A9A3E9B3AA0C /* background.js */,
+				D11BC9C1599E9B4B1D9A4249 /* content.js */,
+				ADACF6EDEB5D7E93BDBB3885 /* icon.png */,
+				4ABFA6ABDF84271035D3BCFA /* manager.css */,
+				B96B5711FAF837FACC301363 /* manager.html */,
+				9B9FF8FEF26FDDBA197F86BA /* manager.js */,
+				F169F0026A85BAE8AFE47364 /* manifest.json */,
+				A5DEA3AD4318D1C2B101C21C /* panel.html */,
+				666FC6CD69E6DA8A9BCA2F9A /* tabs.js */,
+				E8EBB66269EEAD9C70B66E93 /* toolbar.svg */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		FB4059FF1B26DF2709B68397 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9EB9746957C3DF5FC79703A3 /* TabNestApp.swift */,
+				CB71BB3FC2633C7BAAB83C1A /* SettingsView.swift */,
+				468A992247509238DC8A6137 /* Library.swift */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B755DF6BE7824DF2D8CAE319 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				34103EAB8E6CF7F12C332297 /* SafariWebExtensionHandler.swift */,
+				E1FC95877AC0656B8100DC0A /* Library.swift */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		DE58E2B17C19600779694943 /* dependency */ = {
+			isa = PBXTargetDependency;
+			target = ACDED2624AA6C9524B3A5082 /* TabNestExtension */;
+			targetProxy = D799BAE6088A90139B415FCC /* proxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		190532C234571AF6763B0221 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				INFOPLIST_FILE = App/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BASE_BUNDLE_ID)";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+			};
+			name = Debug;
+		};
+		995EB17C83BB51071545EC49 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				INFOPLIST_FILE = App/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BASE_BUNDLE_ID)";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+			};
+			name = Release;
+		};
+		B9215BD71E0BCDA749528A72 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				SKIP_INSTALL = YES;
+				INFOPLIST_FILE = Extension/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BASE_BUNDLE_ID).Extension";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+			};
+			name = Debug;
+		};
+		CE09FC91F11D4C1A640996AE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				SKIP_INSTALL = YES;
+				INFOPLIST_FILE = Extension/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BASE_BUNDLE_ID).Extension";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+			};
+			name = Release;
+		};
+		941798AECA264FECE6B7C45D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 72B1E145FF31C363E2C55051 /* Config.xcconfig */;
+			buildSettings = {
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				ENABLE_TESTABILITY = YES;
+			};
+			name = Debug;
+		};
+		38F03FCBDACA10AAD4143C88 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 72B1E145FF31C363E2C55051 /* Config.xcconfig */;
+			buildSettings = {
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		EE50B7F19D33046F4E29C676 /* TabNest */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				190532C234571AF6763B0221 /* Debug */,
+				995EB17C83BB51071545EC49 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		CDBFAA3F9B7A3FFB6A7CD539 /* TabNestExtension */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B9215BD71E0BCDA749528A72 /* Debug */,
+				CE09FC91F11D4C1A640996AE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		58BC0B3212E180EF4DCCBAEC /* Project */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				941798AECA264FECE6B7C45D /* Debug */,
+				38F03FCBDACA10AAD4143C88 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = F6F4DA8D93E88A08220E03B7 /* Project */;
+}

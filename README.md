@@ -1,0 +1,73 @@
+# 页匣 · TabNest
+
+iPhone 优先的 Safari 标签页管理原型（iOS 17+）。使用 SwiftUI、Swift App Groups 存储和 Safari Web Extension，不需要后端、账号或第三方运行库。没有 macOS 目标。
+
+## 从订阅源安装（不走 App Store）
+
+在支持 AltStore Classic 软件源格式的侧载工具（如 SideStore）中添加以下地址：
+
+```text
+https://raw.githubusercontent.com/DeraDream/tabnest/source/source.json
+```
+
+也可以使用 [Release 订阅文件](https://github.com/DeraDream/tabnest/releases/latest/download/source.json) 或 [下载最新 IPA](https://github.com/DeraDream/tabnest/releases/latest/download/TabNest.ipa)。
+
+- IPA 仅含供重签工具读取权限的本地临时签名，不含 Apple 开发者证书或设备描述文件。订阅本身不负责签名，不能用 Safari 直接安装。需使用有效签名并按工具要求续签。
+- 安装时**保留所有 App Extensions / 扩展**，不要移除 `TabNestExtension.appex`。尽量保留两个目标的一致 App Groups 权限。安装后到系统设置 → Safari → 扩展中启用页匣，并授权网站。
+- 支持识别重签工具写入 `ALTAppGroups` 的带团队后缀的共享组。没有可用的共享组时，主 App 只显示引导，工作区和设置留在 Safari 扩展内。更换签名、切换共享组或删除 App 可能让原数据不可见。
+
+### 发布新版
+
+在 GitHub **Actions → Build and publish IPA → Run workflow** 填写未发布的 `x.y.z`，或推送 `vX.Y.Z` 标签。工作流在 macOS 上运行测试、编译真机 arm64 App 与扩展，发布 `TabNest.ipa`、`SHA256SUMS`、`source.json` 和图标，再快进更新独立的 `source` 分支。源中包含实际版本号、字节数、SHA-256 和固定版本下载链接。不要重复发布相同版本。无需上传 Apple 私钥。
+
+## 用 Xcode 运行
+
+1. 在 Mac 上使用 Xcode 16 或更新版本打开 `TabNest.xcodeproj`，选择 **TabNest** scheme。
+2. 编辑 `Config.xcconfig`，将 `BASE_BUNDLE_ID` 改成自己的唯一标识，例如 `net.yourname.TabNest`。主 App、扩展和共享容器的标识会依次为 `net.yourname.TabNest`、`net.yourname.TabNest.Extension` 和 `group.net.yourname.TabNest`。
+3. 在 **TabNest** 和 **TabNestExtension** 两个 target 的 **Signing & Capabilities** 选择同一开发团队。确保团队支持 App Groups、已注册共享组，且两份签名配置均包含上一步的同一 App Group。`Shared/TabNest.entitlements` 和两个 Info.plist 均使用 `SHARED_GROUP`，不要只改一端。
+4. 选择 iPhone 运行。打开页匣，进入“设置”，选择 **弹窗** 或 **独立页面**，可设置悬浮按钮的显示、贴边方向。
+5. 系统设置 → Safari（较新版本在“App → Safari”）→ 扩展 → 页匣，启用并授权测试网站。先用普通浏览窗口，不要开启无痕访问。回到 Safari 刷新网页；已有网页不会自动补注入脚本。
+
+若出现“共享容器不可用”，检查签名中的 `com.apple.security.application-groups` 与两个 Info.plist 的 `SharedGroup` 是否同时解析为同一实际组名。Safari 将 `sendNativeMessage` 路由到捆绑的扩展处理器，不需要安装额外的 Native Messaging Host。
+
+## 如何使用
+
+- **弹窗**：网页悬浮按钮在网页内展开底部面板；点遮罩、关闭或下划标题栏收起。Safari 扩展菜单则使用系统弹窗。网站阻止嵌入或面板未能初始化时，悬浮入口尝试改开管理页。
+- **独立页面**：尝试复用当前窗口中的管理标签页。弹窗右上的展开按钮可临时切换到管理页；查询、选择和滚动位置通过一次性内存令牌传递，后台被系统回收或超时后可能丢失。设置也可在扩展右上角的调节按钮中修改。
+- **悬浮入口**：上下拖动调整当前网页中的位置，长按后点“在此网站隐藏页匣”。在 App 的设置中恢复。系统页面和未授权网站没有该按钮，仍可尝试 Safari 扩展菜单。
+- **管理**：列出 Safari 返回的当前窗口中明确标记为非无痕、具有可读 HTTP(S) 网址且无内嵌凭据的标签。搜索、筛选完全相同的网址、按标题或域名排序。点标签切换，点“选择”批量保存或关闭。全选只影响当前筛选结果，已选数量包含被后续搜索隐藏的项目。
+- **安全关闭**：保存成功才显示是否关闭原页，不默认关闭。关闭前逐个重新核对标签 ID、窗口和网址，跳过固定页和已变化页面。Safari 没有提供原子性的“核对并关闭”操作，未提交的表单仍有丢失风险。
+- **工作区**：保存标题、完整网址和顺序，不保存网页正文、表单或浏览进度。同一工作区内按完整网址去重。扩展可单独或批量重新打开，主 App 用系统默认处理方式逐个打开。App 中可重命名、左滑删除工作区或移除单页。这些操作不会关闭 Safari 标签。
+
+这不是 Safari 原生标签页组同步；不保证跨标签组、配置文件或设备可见。网址的查询参数可能包含隐私信息。工作区以 JSON 存在本机的 App Group 中，不上传到服务端，不主动加载第三方站点图标。未实现云同步或自定义加密。
+
+## 目录
+
+- `App/`：SwiftUI 工作区、设置和引导。
+- `Shared/Library.swift`：Swift 命令、数据校验、跨进程文件锁和原子写入。
+- `Extension/SafariWebExtensionHandler.swift`：Safari 原生消息处理器。
+- `Extension/Resources/`：Safari 必需的 HTML/CSS/JavaScript。`background.js` 负责入口选择、临时授权和原生消息；`content.js` 提供悬浮按钮；`manager.js` 与 `tabs.js` 复用弹窗及页面的交互逻辑。
+
+## 测试和边界
+
+```sh
+# Swift 5.9+、Node.js 20+，无需 iOS SDK 的逻辑和语法检查
+bash Tests/run.sh
+
+# 可选：安装 Playwright 到本地，运行模拟 Safari API 的 Chromium 交互测试
+npm install --no-save --package-lock=false playwright
+npx playwright install chromium
+node Tests/smoke.cjs
+
+# 在安装了 iOS SDK 的 Mac 上构建模拟器版本
+xcodebuild -project TabNest.xcodeproj -scheme TabNest -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+```
+
+Linux 测试不会对 SwiftUI、SafariServices 或签名进行 iOS SDK 类型检查。`Tests/smoke.cjs` 使用模拟数据模拟标签页和原生消息，不是 Safari 真机测试。
+
+真机验收优先检查：
+
+- 在主 App 和扩展分别更改默认模式，验证两个入口；反复打开不额外创建管理页，展开时保留选择。
+- 验证 Safari 网站授权范围、内嵌扩展页权限、受限页面回退、网页滚动、横竖屏和键盘遮挡。
+- 从 Safari 保存后回主 App 查看；杀掉两个进程并再次打开，确认数据未丢失。
+- 多标签组、配置文件、无痕和固定标签的可见性；保存失败不出现关闭询问，网址已变化的标签不关闭。

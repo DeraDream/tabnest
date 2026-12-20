@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "页匣",
+  "version": "1.0",
+  "description": "搜索、切换和保存 Safari 标签页，按工作区找回网页。",
+  "icons": { "128": "icon.png" },
+  "action": { "default_title": "页匣", "default_popup": "manager.html", "default_icon": "toolbar.svg" },
+  "background": { "scripts": ["background.js"], "persistent": false },
+  "permissions": ["tabs", "nativeMessaging"],
+  "host_permissions": ["http://*/*", "https://*/*"],
+  "content_scripts": [{
+    "matches": ["http://*/*", "https://*/*"],
+    "js": ["content.js"],
+    "run_at": "document_idle"
+  }],
+  "web_accessible_resources": [{
+    "resources": ["panel.html"],
+    "matches": ["http://*/*", "https://*/*"]
+  }]
+}
