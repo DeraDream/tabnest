@@ -99,13 +99,68 @@ async function menuClick(tab) {
   }
 }
 
+// A background tab can run its first visible check as a result of our switch.
+// Do not immediately offer (or automatically switch) back to the tab we left.
+const arrivals = new Map();
+function canCheck(tab, url, prefs) {
+  return tab && TabList.readable(tab) && tab.url === url && windowOptions(tab).windowId != null &&
+    prefs.duplicateMode !== 'off' && !prefs.mutedHosts?.includes(TabList.host(url));
+}
+function matchesDuplicate(source, target, rule) {
+  return target && TabList.readable(target) && target.windowId === source.windowId && target.id !== source.id &&
+    TabList.duplicateKey(source.url, rule) === TabList.duplicateKey(target.url, rule);
+}
+async function findDuplicate(source, url, prefs) {
+  if (!canCheck(source, url, prefs)) return;
+  const now = Date.now();
+  for (const [id, item] of arrivals) if (item.until < now) arrivals.delete(id);
+  if (arrivals.get(source.id)?.url === url) { arrivals.delete(source.id); return; }
+  const tabs = await windowTabs(source);
+  if (!tabs.some(t => t.active && TabList.same(source, t))) return;
+  const target = tabs.find(t => matchesDuplicate(source, t, prefs.duplicateRule));
+  if (target) return { id: target.id, pinned: !!source.pinned, auto: prefs.duplicateMode === 'switchOnly',
+    seconds: prefs.reminderSeconds ?? 5 };
+}
+async function actOnDuplicate(source, { url, id, action }) {
+  const changed = new Error('标签页或设置已变化，未执行操作。');
+  if (!['switch', 'close', 'auto', 'mute'].includes(action) || !Number.isInteger(id)) throw changed;
+  const prefs = await native({ action: 'preferences' });
+  if (!canCheck(source, url, prefs) || (action === 'auto') !== (prefs.duplicateMode === 'switchOnly')) throw changed;
+  const [current, target] = await Promise.all([browser.tabs.get(source.id), browser.tabs.get(id)]);
+  if (!current?.active || !TabList.same(source, current) || !matchesDuplicate(current, target, prefs.duplicateRule)) throw changed;
+  if (action === 'mute') {
+    await native({ action: 'configure', muteHost: TabList.host(current.url) });
+    return { muted: true };
+  }
+  if (action === 'close' && current.pinned) throw new Error('当前页已固定，不会关闭。');
+  arrivals.set(id, { url: target.url, until: Date.now() + 10000 });
+  try { await browser.tabs.update(id, { active: true }); }
+  catch (error) { arrivals.delete(id); throw error; }
+  if (action === 'close') {
+    // Never remove a tab if switching failed, either page changed or the user switched back.
+    const [from, to] = await Promise.all([browser.tabs.get(current.id), browser.tabs.get(id)]);
+    if (!to?.active || !TabList.same(target, to) || from?.active !== false || from.pinned || !TabList.same(current, from)) {
+      throw new Error('标签页状态有变，已保留当前页。');
+    }
+    await browser.tabs.remove(current.id);
+  }
+  return { switched: true };
+}
+
 async function handle(message, sender) {
   if (sender.tab?.incognito || browser.extension?.inIncognitoContext) return { disabled: true };
   switch (message.type) {
     case 'entry': {
       const prefs = await native({ action: 'preferences' });
-      return { enabled: prefs.floating && !prefs.hiddenHosts.includes(message.host), edge: prefs.edge };
+      const config = { enabled: prefs.floating && !prefs.hiddenHosts.includes(message.host), edge: prefs.edge };
+      if (message.checkURL) {
+        // A denied tabs query must not prevent the floating button from appearing.
+        const duplicate = await findDuplicate(sender.tab, message.checkURL, prefs).catch(() => null);
+        if (duplicate) config.duplicate = duplicate;
+      }
+      return config;
     }
+    case 'duplicate': return actOnDuplicate(sender.tab, message);
     case 'hide':
       await native({ action: 'configure', hideHost: new URL(sender.tab.url).hostname });
       return { enabled: false };
@@ -135,6 +190,15 @@ async function handle(message, sender) {
       await browser.tabs.update(tab.id, { active: true });
       return { activated: true };
     }
+    case 'closeDuplicates': {
+      const prefs = await native({ action: 'preferences' });
+      const source = sender.tab ?? (await browser.tabs.query({ active: true, currentWindow: true }))[0];
+      const { windowId } = windowOptions(source);
+      if (windowId == null || source.incognito !== false || prefs.duplicateRule !== message.rule) {
+        throw new Error('窗口或匹配规则已变化，请刷新后重试。');
+      }
+      return TabList.closeDuplicates(browser.tabs, message.groups, message.rule, windowId);
+    }
     case 'close': return { skipped: await TabList.close(browser.tabs, message.tabs) };
     case 'restore': {
       let failed = 0;
@@ -142,6 +206,14 @@ async function handle(message, sender) {
         if (!TabList.host(url)) { failed++; continue; }
         try { await browser.tabs.create({ ...windowOptions(sender.tab), url, active: message.active === true }); }
         catch { failed++; }
+      }
+      const snapshot = message.removeAfterRestore;
+      if (!failed && snapshot && !message.active && message.urls.length &&
+          snapshot.pages.length === message.urls.length && snapshot.pages.every((page, i) => page.url === message.urls[i])) {
+        try {
+          await native({ action: 'finishRestore', snapshot });
+          return { failed, removed: true };
+        } catch { return { failed, removed: false }; }
       }
       return { failed };
     }

@@ -12,6 +12,27 @@ struct Preferences: Codable, Equatable {
     var floating = true
     var edge: Edge = .right
     var hiddenHosts: [String] = []
+    enum DuplicateMode: String, Codable { case prompt, switchOnly, off }
+    enum DuplicateRule: String, Codable { case exact, ignoreFragment, ignoreTracking }
+    var duplicateMode: DuplicateMode = .prompt
+    var duplicateRule: DuplicateRule = .exact
+    var reminderSeconds = 5
+    var mutedHosts: [String] = []
+}
+
+extension Preferences {
+    // v1.0.2 and earlier have no duplicate settings. Keep existing workspaces readable.
+    init(from decoder: Decoder) throws {
+        let data = try decoder.container(keyedBy: CodingKeys.self)
+        mode = try data.decode(Mode.self, forKey: .mode)
+        floating = try data.decode(Bool.self, forKey: .floating)
+        edge = try data.decode(Edge.self, forKey: .edge)
+        hiddenHosts = try data.decode([String].self, forKey: .hiddenHosts)
+        duplicateMode = try data.decodeIfPresent(DuplicateMode.self, forKey: .duplicateMode) ?? duplicateMode
+        duplicateRule = try data.decodeIfPresent(DuplicateRule.self, forKey: .duplicateRule) ?? duplicateRule
+        reminderSeconds = try data.decodeIfPresent(Int.self, forKey: .reminderSeconds) ?? reminderSeconds
+        mutedHosts = try data.decodeIfPresent([String].self, forKey: .mutedHosts) ?? mutedHosts
+    }
 }
 
 struct SavedPage: Codable, Identifiable, Equatable {
@@ -31,6 +52,8 @@ struct Workspace: Codable, Identifiable, Equatable {
     let id: UUID
     var name: String
     var pages: [SavedPage]
+    var savedAt: Int?
+    var remindAt: Int?
 
     func matches(_ query: String) -> Bool {
         query.isEmpty || name.localizedCaseInsensitiveContains(query) || pages.contains {
@@ -46,7 +69,9 @@ struct Library: Codable, Equatable {
 
 // The app and native messaging handler both submit patches, never a stale full snapshot.
 struct Command: Codable {
-    enum Action: String, Codable { case load, preferences, configure, save, rename, delete, remove }
+    enum Action: String, Codable {
+        case load, preferences, configure, save, rename, delete, remove, remind, finishRestore, importBackup
+    }
     var action: Action
     var id: UUID?
     var name: String?
@@ -57,6 +82,14 @@ struct Command: Codable {
     var edge: Preferences.Edge?
     var hideHost: String?
     var showHost: String?
+    var duplicateMode: Preferences.DuplicateMode?
+    var duplicateRule: Preferences.DuplicateRule?
+    var reminderSeconds: Int?
+    var muteHost: String?
+    var unmuteHost: String?
+    var remindAt: Int?
+    var snapshot: Workspace?
+    var backup: [Workspace]?
 }
 
 enum LibraryError: String, LocalizedError {
@@ -67,6 +100,7 @@ enum LibraryError: String, LocalizedError {
     case missing = "工作区或网页已被移除，请刷新。"
     case invalidURL = "只能保存不含登录凭据的 HTTP 或 HTTPS 网页。"
     case invalid = "无法识别请求。"
+    case modified = "工作区已变化，已保留原记录。请刷新查看。"
     var errorDescription: String? { rawValue }
 }
 
@@ -83,6 +117,16 @@ extension Library {
         switch command.action {
         case .load, .preferences: break
         case .configure:
+            if let seconds = command.reminderSeconds {
+                guard [0, 3, 5, 10].contains(seconds) else { throw LibraryError.invalid }
+                preferences.reminderSeconds = seconds
+            }
+            if let mode = command.duplicateMode { preferences.duplicateMode = mode }
+            if let rule = command.duplicateRule { preferences.duplicateRule = rule }
+            if let host = command.muteHost, !host.isEmpty, !preferences.mutedHosts.contains(host) {
+                preferences.mutedHosts.append(host)
+            }
+            if let host = command.unmuteHost { preferences.mutedHosts.removeAll { $0 == host } }
             if let mode = command.mode { preferences.mode = mode }
             if let edge = command.edge { preferences.edge = edge }
             if let floating = command.floating { preferences.floating = floating }
@@ -102,10 +146,40 @@ extension Library {
             }
             var seen = Set(workspace.pages.map(\.url))
             workspace.pages.append(contentsOf: pages.filter { seen.insert($0.url).inserted })
+            workspace.savedAt = Int(Date().timeIntervalSince1970)
             workspaces.insert(workspace, at: 0)
-        case .rename, .delete, .remove:
+        case .importBackup:
+            guard let backup = command.backup, !backup.isEmpty else { throw LibraryError.invalid }
+            // Import into a copy. Never replace existing workspaces, IDs, reminders or preferences.
+            var merged = self
+            for space in backup.reversed() {
+                guard space.pages.allSatisfy({ $0.webURL != nil }) else { throw LibraryError.invalidURL }
+                let base = space.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard (1...40).contains(base.count) else { throw LibraryError.name }
+                var name = base
+                var index = 1
+                while let existing = merged.workspaces.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) {
+                    if existing.pages == space.pages { break }
+                    index += 1
+                    let suffix = " (\(index))"
+                    name = String(base.prefix(40 - suffix.count)) + suffix
+                }
+                if merged.workspaces.contains(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) { continue }
+                try merged.apply(Command(action: .save, name: name, pages: space.pages))
+                if let saved = space.savedAt, (0...253402300799).contains(saved) { merged.workspaces[0].savedAt = saved }
+            }
+            self = merged
+        case .finishRestore:
+            guard let snapshot = command.snapshot, let index = workspaces.firstIndex(of: snapshot) else {
+                throw LibraryError.modified
+            }
+            workspaces.remove(at: index)
+        case .rename, .delete, .remove, .remind:
             guard let index = workspaces.firstIndex(where: { $0.id == command.id }) else { throw LibraryError.missing }
             switch command.action {
+            case .remind:
+                if let time = command.remindAt, !(1...253402300799).contains(time) { throw LibraryError.invalid }
+                workspaces[index].remindAt = command.remindAt
             case .rename:
                 workspaces[index].name = try validName(command.name, excluding: command.id)
             case .delete:

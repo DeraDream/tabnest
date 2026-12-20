@@ -23,7 +23,10 @@ const assets = path.resolve(__dirname, '../Extension/Resources');
     ].map(([title, url], id) => ({ title, url, id, windowId: 1, active: id === 0, incognito: false }));
     const api = {
       query: () => { if (failQuery) throw Error('模拟读取失败'); return tabs; }, get: id => tabs.find(t => t.id === id),
-      update: (id, changes) => Object.assign(api.get(id), changes),
+      update: (id, changes) => {
+        if (changes.active) for (const tab of tabs) tab.active = false;
+        return Object.assign(api.get(id), changes);
+      },
       create: changes => tabs.push({ ...changes, id: 101, incognito: false }),
       remove: id => tabs.splice(tabs.findIndex(t => t.id === id), 1)
     };
@@ -36,18 +39,25 @@ const assets = path.resolve(__dirname, '../Extension/Resources');
     };
     const messages = [];
     const manifest = require(path.join(assets, 'manifest.json'));
-    const library = { preferences: { mode: 'panel', edge: 'right', floating: true, hiddenHosts: [] }, workspaces: [] };
+    const library = { preferences: { mode: 'panel', edge: 'right', floating: true, hiddenHosts: [], mutedHosts: [],
+      duplicateMode: 'prompt', duplicateRule: 'exact', reminderSeconds: 5 }, workspaces: [] };
     const runtime = {
       onMessage: { addListener: fn => { handler = fn; } }, getURL: file => 'https://ext.test/' + file,
       sendNativeMessage: (_, cmd) => {
         if (cmd.action === 'preferences') return library.preferences;
         if (cmd.action === 'configure') {
-          const { mode, floating, edge } = cmd;
-          Object.assign(library.preferences, { mode, floating, edge });
+          const { action, muteHost, unmuteHost, ...patch } = cmd;
+          Object.assign(library.preferences, patch);
+          if (muteHost) library.preferences.mutedHosts.push(muteHost);
+          if (unmuteHost) library.preferences.mutedHosts = library.preferences.mutedHosts.filter(host => host !== unmuteHost);
         }
         if (cmd.action === 'save') {
           if (rejectSave) return { error: '模拟保存失败' };
-          library.workspaces.push({ name: cmd.name, pages: cmd.pages, id: '1' });
+          library.workspaces.unshift({ name: cmd.name, pages: cmd.pages, id: String(library.workspaces.length + 1), savedAt: Math.floor(Date.now() / 1000) });
+        }
+        if (cmd.action === 'remind') library.workspaces.find(s => s.id === cmd.id).remindAt = cmd.remindAt;
+        if (cmd.action === 'importBackup') {
+          for (const space of cmd.backup) if (!library.workspaces.some(s => s.name === space.name)) library.workspaces.push(space);
         }
         return library;
       }
@@ -88,6 +98,38 @@ const assets = path.resolve(__dirname, '../Extension/Resources');
     assert.equal(await page.locator('body > main').innerText(), '示例网页');
     assert.equal(await page.evaluate(() => window.siteClicks), 0);
     assert.equal(tabs.length, 6);
+    const grip = frame.getByRole('button', { name: '调整面板高度' });
+    async function resize(dy) {
+      const box = await grip.boundingBox();
+      const x = box.x + box.width / 2, y = box.y + box.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x, y + dy, { steps: 12 });
+      await page.mouse.up();
+      return (await frame.boundingBox()).height;
+    }
+    const initial = (await frame.boundingBox()).height;
+    if (browser.browserType().name() === 'chromium') {
+      const cdp = await page.context().newCDPSession(page);
+      const box = await grip.boundingBox();
+      const x = box.x + box.width / 2, y = box.y + box.height / 2;
+      const touch = (type, dy) => cdp.send('Input.dispatchTouchEvent', {
+        type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: y + dy }]
+      });
+      await touch('touchStart', 0);
+      for (let dy = 10; dy <= 110; dy += 10) await touch('touchMove', dy);
+      assert.ok((await frame.boundingBox()).height < initial - 90);
+      for (let dy = 100; dy >= 0; dy -= 10) await touch('touchMove', dy);
+      await touch('touchEnd');
+      await cdp.detach();
+      assert.ok(Math.abs((await frame.boundingBox()).height - initial) < 3);
+    }
+    assert.ok(Math.abs(await resize(115) - (initial - 115)) < 3);
+    assert.ok(Math.abs(await resize(-175) - (initial + 60)) < 3);
+    await grip.tap();
+    assert.ok((await frame.boundingBox()).height > 800);
+    await grip.tap();
+    assert.ok((await frame.boundingBox()).height < 540);
     await click(frame, '收起');
     const before = await entry.boundingBox();
     await page.mouse.move(before.x + 20, before.y + 20);
@@ -101,6 +143,7 @@ const assets = path.resolve(__dirname, '../Extension/Resources');
     assert.equal(messages.filter(type => type === 'launch').length, 1);
     await entry.tap();
     await frame.getByText('Apple Developer', { exact: true }).waitFor();
+    assert.ok((await frame.boundingBox()).height < 540);
     await click(frame, '收起');
     failQuery = true;
     await entry.tap();
@@ -110,10 +153,31 @@ const assets = path.resolve(__dirname, '../Extension/Resources');
     await click(frame, '重试');
     await frame.getByText('Apple Developer', { exact: true }).waitFor();
     assert.equal((await frame.locator('article').first().innerText()).split('Apple Developer').length, 2);
+    assert.equal(await frame.locator('.search').count(), 1);
+    await page.setViewportSize({ width: 320, height: 568 });
+    for (const region of ['header', '.toolbar', '.summary-bar']) {
+      assert.ok(await frame.locator(region).evaluate(el => el.scrollWidth <= el.clientWidth), region);
+    }
+    assert.ok((await frame.locator('.list').boundingBox()).height > 100);
+    if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'narrow.png') });
+    await page.setViewportSize({ width: 393, height: 852 });
     if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'panel.png') });
-    await click(frame, '重复');
+    await click(frame, '重复项 1 组');
     assert.equal(await frame.locator('article').count(), 2);
-    await click(frame, '重复');
+    await frame.getByText('保留', { exact: true }).waitFor();
+    await frame.getByText('可关闭', { exact: true }).waitFor();
+    await click(frame, '关闭重复项 · 1 页');
+    await frame.getByText('关闭 1 个重复标签页？').waitFor();
+    if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'review.png') });
+    await click(frame, '取消');
+    assert.equal(tabs.length, 6);
+    await click(frame, '显示全部');
+    await grip.tap();
+    if (process.env.SHOTS) {
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await page.screenshot({ path: path.join(process.env.SHOTS, 'tall.png') });
+      await page.emulateMedia({ colorScheme: 'light' });
+    }
     await click(frame, '选择');
     await click(frame, 'SwiftUI 教程');
     await click(frame, '保存到工作区');
@@ -126,8 +190,36 @@ const assets = path.resolve(__dirname, '../Extension/Resources');
     await click(frame, '保留原页');
     assert.equal(tabs.length, 6);
     await click(frame, '工作区');
+    await click(frame, '暂存其他标签');
+    await frame.getByText('已保存到工作区').waitFor();
+    assert.equal(library.workspaces[0].pages.length, 5);
+    assert.ok(!library.workspaces[0].pages.some(p => p.url === tabs[0].url));
+    await click(frame, '保留原页');
+    await click(frame, '暂存全部');
+    await click(frame, '保留原页');
+    assert.equal(library.workspaces[0].pages.length, 6);
+    assert.equal(tabs.length, 6);
+    if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'stash.png') });
+    await click(frame, '备份');
+    await click(frame, '导出备份');
+    const backup = await frame.locator('textarea').inputValue();
+    assert.equal(JSON.parse(backup).workspaces.length, 3);
+    await click(frame, '完成');
+    await click(frame, '备份');
+    await frame.locator('textarea').fill(backup);
+    await click(frame, '导入');
+    await frame.getByText('已导入，重复记录已跳过').waitFor();
     await click(frame, '开发');
     await frame.getByText('SwiftUI 教程').waitFor();
+    await click(frame, '提醒');
+    await click(frame, '保存');
+    await frame.getByText('已设置恢复提醒').waitFor();
+    assert.ok(library.workspaces.at(-1).remindAt > Date.now() / 1000);
+    await click(frame, '改提醒');
+    await click(frame, '取消提醒');
+    await click(frame, '批量打开');
+    assert.equal(await frame.getByRole('checkbox').isChecked(), false);
+    await click(frame, '取消');
     await click(frame, '当前标签');
     await frame.locator('input[type=search]').fill('Swift');
     await click(frame, '选择');
@@ -139,14 +231,18 @@ const assets = path.resolve(__dirname, '../Extension/Resources');
     await page.goto(tabs.at(-1).url);
     await page.getByText('已选 1 项').waitFor();
     assert.equal(await page.locator('input[type=search]').inputValue(), 'Swift');
-    await click(page, '打开方式');
+    await click(page, '设置');
     assert.equal(action.popup, 'manager.html');
     await page.getByRole('radio', { name: '独立页面' }).check();
     await page.getByRole('switch', { name: '显示悬浮按钮' }).click();
     assert.ok(await page.getByRole('radio', { name: '左侧' }).isDisabled());
     await page.getByRole('switch', { name: '显示悬浮按钮' }).click();
     await page.getByRole('radio', { name: '左侧' }).check();
-    if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'settings.png') });
+    if (process.env.SHOTS) {
+      await page.screenshot({ path: path.join(process.env.SHOTS, 'settings.png') });
+      await page.locator('summary').tap();
+      await page.screenshot({ path: path.join(process.env.SHOTS, 'duplicate-settings.png') });
+    }
     await click(page, '完成');
     await page.getByText('设置已保存').waitFor();
     assert.equal(library.preferences.mode, 'page');
@@ -177,12 +273,117 @@ const assets = path.resolve(__dirname, '../Extension/Resources');
     tabs.push({ ...tabs[0], id: 200, title: '新标签页' });
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     await page.getByText('7 项').waitFor();
-    await click(page, '打开方式');
+    assert.equal(await page.locator('.grip').count(), 0);
+    await page.getByText('关闭重复项 · 2').waitFor();
+    await page.locator('input[type=search]').fill('旅行');
+    await click(page, '关闭重复项 · 1 页');
+    assert.equal(tabs.length, 8);
+    await click(page, '关闭 1 页');
+    await page.getByText('已关闭 1 页').waitFor();
+    assert.equal(tabs.length, 7);
+    assert.ok(tabs.some(t => t.id === 1) && !tabs.some(t => t.id === 4));
+    assert.ok(tabs.some(t => t.id === 200));
+    assert.equal(await page.locator('.summary-bar button').count(), 0);
+    await click(page, '设置');
     await page.getByRole('radio', { name: '弹窗' }).check();
+    await page.locator('summary').tap();
+    const duration = page.getByLabel('提醒停留时间');
+    await page.getByRole('radio', { name: '不处理' }).check();
+    assert.ok(await duration.isHidden());
+    await page.getByRole('radio', { name: '提醒' }).check();
+    await duration.selectOption('3');
+    await page.getByLabel('匹配规则').selectOption('ignoreTracking');
     await click(page, '完成');
     await page.getByText('设置已保存').waitFor();
     assert.equal(action.popup, 'manager.html');
+    assert.equal(library.preferences.reminderSeconds, 3);
+    assert.equal(library.preferences.duplicateRule, 'ignoreTracking');
+
+    await page.setViewportSize({ width: 393, height: 852 });
+    const card = page.getByRole('region', { name: '页匣重复标签页提醒' });
+    const more = page.getByRole('button', { name: '更多重复页操作' });
+    const from = { id: 10, url: 'https://site.test/', active: true, incognito: false, windowId: 1 };
+    const to = { ...from, id: 11, url: 'https://site.test/?utm_source=test', active: false };
+    tabs.splice(0, tabs.length, from, to);
+    async function visit(hidden = false) {
+      await page.goto(from.url);
+      await page.evaluate(hidden => {
+        if (hidden) Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+        window.siteClicks = 0;
+        document.addEventListener('click', () => window.siteClicks++);
+      }, hidden);
+      for (const file of manifest.content_scripts[0].js) await page.addScriptTag({ path: path.join(assets, file) });
+    }
+    await visit(true);
+    await entry.waitFor();
+    assert.ok(await card.isHidden());
+    await page.evaluate(() => {
+      delete document.hidden;
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await card.waitFor();
+    if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'duplicate.png') });
+    await more.tap();
+    if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'duplicate-more.png') });
+    await card.getByText('保留两个标签页').tap();
+    assert.ok(await card.isHidden());
+    assert.equal(await page.evaluate(() => window.siteClicks), 0);
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await page.waitForTimeout(120);
+    assert.ok(await card.isHidden());
+    assert.equal(tabs.length, 2);
+    assert.equal(from.active, true);
+    library.preferences.floating = false;
+    await visit();
+    await card.waitFor();
+    assert.ok(await entry.isHidden());
+    await card.waitFor({ state: 'hidden', timeout: 5000 });
+    assert.equal(tabs.length, 2);
+    await visit();
+    await more.tap();
+    await card.getByText('此网站不再提醒').tap();
+    await page.getByText('此网站已排除，可在设置中恢复').waitFor();
+    assert.deepEqual(library.preferences.mutedHosts, ['site.test']);
+    library.preferences.floating = true;
+    await visit();
+    await entry.waitFor();
+    assert.ok(await card.isHidden());
+    await entry.tap();
+    await frame.getByText('site.test', { exact: true }).first().waitFor();
+    await click(frame, '设置');
+    await frame.locator('summary').tap();
+    await frame.getByLabel('恢复重复页提醒').selectOption('site.test');
+    await click(frame, '完成');
+    await frame.getByText('设置已保存').waitFor();
+    assert.deepEqual(library.preferences.mutedHosts, []);
+    await visit();
+    await card.waitFor();
+    await page.evaluate(() => history.pushState(null, '', '/changed'));
+    const sent = messages.length;
+    await card.getByText('切换并关闭当前页').tap();
+    assert.equal(messages.length, sent);
+    assert.ok(from.active && tabs.length === 2);
+    from.pinned = true;
+    await visit();
+    await card.waitFor();
+    assert.equal(await card.getByText('切换并关闭当前页').count(), 0);
+    await card.getByText('仅切换').tap();
+    await page.waitForTimeout(150);
+    assert.ok(to.active && tabs.length === 2);
+    from.pinned = false;
+    api.update(from.id, { active: true });
+    library.preferences.duplicateMode = 'switchOnly';
+    await visit();
+    await entry.waitFor();
+    await page.waitForTimeout(200);
+    assert.ok(to.active && tabs.length === 2 && await card.isHidden());
+    api.update(from.id, { active: true });
+    library.preferences.duplicateMode = 'prompt';
+    await visit();
+    await card.getByText('切换并关闭当前页').tap();
+    await page.waitForTimeout(150);
+    assert.ok(to.active && tabs.length === 1 && tabs[0] === to);
     assert.deepEqual(errors, []);
-    console.log(`UI (${browser.browserType().name()}): tap isolation, drag, hold, CSP, retry, selection, save, workspaces and page handoff passed`);
+    console.log(`UI (${browser.browserType().name()}): entry, sheet resizing, duplicate cleanup, CSP, retry, workspaces, handoff, settings and reminders passed`);
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

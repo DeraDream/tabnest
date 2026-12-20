@@ -17,7 +17,7 @@ async function tabNestSend(type, data = {}) {
 
 // The same renderer runs in a private shadow tree or in an extension-owned document.
 // Never bind a panel to the webpage's <main> or change its body or navigation.
-function mountTabNest(main, onDismiss) {
+function mountTabNest(main, onDismiss, bindGrip) {
 const panel = !!onDismiss;
 const page = !panel && location.hash.startsWith('#page');
 const popup = !panel && !page;
@@ -59,10 +59,14 @@ function button(label, action, glyph = '', classes = '') {
 
 let library, tabs = [], activeView = 'tabs', workspaceID = null;
 let order = 'natural', duplicates = false, selecting = false, selected = new Set();
-let busy = false, toastTimer, loaded = false, unavailable = 0;
+let busy = false, toastTimer, reminderTimer, loaded = false, unavailable = 0;
+const announced = new Set();
 const current = () => library.workspaces.find(space => space.id === workspaceID);
 const list = el('section', 'list');
 const tools = el('div', 'tools');
+const toolbar = el('div', 'toolbar');
+const summaryBar = el('div', 'summary-bar');
+const counter = el('div', 'counter');
 const footer = el('footer');
 const search = el('input');
 const dialog = el('dialog');
@@ -110,38 +114,34 @@ async function expand() {
 function shell() {
   if (!panel) document.body.className = page ? 'page' : 'popup';
   const header = el('header');
-  // Safari supplies the popup title and its own Done button.
-  if (popup) header.append(navigation);
+  // Only the in-page sheet is resizable. Safari owns the system popup frame.
+  const grip = el('button', 'grip');
+  if (panel) {
+    grip.type = 'button';
+    grip.setAttribute('aria-label', '调整面板高度');
+    grip.setAttribute('aria-description', '上下拖动调整高度，轻点切换半屏和全屏');
+    bindGrip(grip);
+  }
+  if (!page) header.append(navigation);
   else {
     const mark = el('span', 'mark');
     mark.append(icon('layers'));
     header.append(mark, el('h1', '', '页匣'));
   }
-  header.append(button('刷新', refresh, 'refresh', 'icon'), button('打开方式', settings, 'settings', 'icon'));
+  header.append(button('刷新', refresh, 'refresh', 'icon'), button('设置', settings, 'settings', 'icon'));
   if (!page) header.append(button('在独立页面打开', expand, 'expand', 'icon'));
-  if (panel) {
-    header.append(button('收起', dismiss, 'close', 'icon'));
-    let startY;
-    header.onpointerdown = event => {
-      if (event.target.closest('button')) return;
-      startY = event.clientY;
-      header.setPointerCapture(event.pointerId);
-    };
-    header.onpointerup = event => {
-      if (event.clientY - startY > 65) dismiss();
-      startY = undefined;
-    };
-    header.onpointercancel = () => { startY = undefined; };
-  }
-  const field = el('label', 'search');
+  if (panel) header.append(button('收起', dismiss, 'close', 'icon collapse'));
+  const field = el('div', 'search');
   search.type = 'search';
   search.autocomplete = 'off';
   search.oninput = () => { render(); list.scrollTop = 0; };
-  field.append(icon('search'), search);
+  search.setAttribute('aria-label', '搜索');
+  field.append(icon('search'), search, counter);
+  toolbar.replaceChildren(field, tools);
   toast.hidden = true;
   toast.setAttribute('role', 'status');
   list.replaceChildren(el('p', '', '正在读取标签页…'));
-  main.replaceChildren(header, ...(popup ? [] : [navigation]), field, tools, list, footer, dialog, toast);
+  main.replaceChildren(...(panel ? [grip] : []), header, ...(page ? [navigation] : []), toolbar, summaryBar, list, footer, dialog, toast);
 }
 function modal(title, description, controls, confirm, action, danger = false, cancel = '取消') {
   const actions = el('div', 'actions');
@@ -183,9 +183,42 @@ function settings() {
   const controls = [mode, toggle, edge];
   const restore = choice([['', '恢复已隐藏的网站…'], ...prefs.hiddenHosts.map(host => [host, host])], '', '恢复悬浮按钮');
   if (prefs.hiddenHosts.length) controls.push(restore);
-  modal('界面设置', '打开方式下次生效。更改悬浮按钮后可刷新网页。', controls, '完成', async () => {
+  const details = el('details', 'duplicates');
+  const modes = [['prompt', '提醒'], ['switchOnly', '自动切换'], ['off', '不处理']];
+  const selectedMode = prefs.duplicateMode ?? 'prompt';
+  const behavior = segments('发现重复时', modes, selectedMode);
+  const rule = choice([['exact', '完整网址'], ['ignoreFragment', '忽略锚点'], ['ignoreTracking', '忽略常见追踪参数']],
+    prefs.duplicateRule ?? 'exact', '匹配规则');
+  const seconds = choice([['3', '3 秒'], ['5', '5 秒'], ['10', '10 秒'], ['0', '手动关闭']],
+    String(prefs.reminderSeconds ?? 5), '提醒停留时间');
+  function field(label, select) {
+    const row = el('label', 'option', label);
+    row.append(select);
+    return row;
+  }
+  const timer = field('提醒停留时间', seconds);
+  const summary = el('summary');
+  function describe() {
+    const value = behavior.querySelector(':checked').value;
+    summary.textContent = '重复标签页 · ' + modes.find(([key]) => key === value)[1];
+    timer.hidden = value !== 'prompt';
+  }
+  behavior.onchange = describe;
+  describe();
+  details.append(summary, behavior, field('匹配规则', rule), timer,
+    el('p', '', '自动切换会保留两个标签页。匹配规则也用于手动筛选，不影响工作区。'));
+  const muted = prefs.mutedHosts ?? [];
+  const unmute = choice([['', '恢复已排除的网站…'], ...muted.map(host => [host, host])], '', '恢复重复页提醒');
+  if (muted.length) details.append(unmute);
+  controls.push(details);
+  modal('页匣设置', '下次打开时生效。已打开的网页请刷新。', controls, '完成', async () => {
     const patch = { mode: mode.querySelector(':checked').value, floating: floating.checked,
       edge: edge.querySelector(':checked').value };
+    const duplicateMode = behavior.querySelector(':checked').value;
+    if (duplicateMode !== selectedMode) patch.duplicateMode = duplicateMode;
+    if (rule.value !== prefs.duplicateRule) patch.duplicateRule = rule.value;
+    if (Number(seconds.value) !== prefs.reminderSeconds) patch.reminderSeconds = Number(seconds.value);
+    if (unmute.value) patch.unmuteHost = unmute.value;
     if (restore.value) patch.showHost = restore.value;
     await command('configure', patch);
     dialog.close(); render(); notify('设置已保存');
@@ -199,6 +232,32 @@ function closeTabs(items, saved = false) {
       dialog.close(); resetSelection(); await refresh();
       notify(skipped ? `跳过或未能关闭 ${skipped} 个标签页` : '已关闭标签页');
     }, true, saved ? '保留原页' : '取消');
+}
+function reviewDuplicates(groups, count, rule) {
+  const preview = el('div', 'review');
+  const rules = { exact: '完整网址', ignoreFragment: '忽略锚点', ignoreTracking: '忽略常见追踪参数' };
+  for (const group of groups) {
+    if (!group.close.length) continue;
+    const section = el('section');
+    for (const tab of [...group.keep, ...group.close]) {
+      const keep = group.keep.includes(tab);
+      const item = el('div', keep ? 'retain' : 'discard');
+      const label = el('span', 'label');
+      label.append(el('strong', '', tab.title || TabList.host(tab.url)), el('small', '', tab.url));
+      item.append(el('span', 'badge', keep ? '保留' : '关闭'), label);
+      section.append(item);
+    }
+    preview.append(section);
+  }
+  const scope = search.value.trim() ? '仅处理搜索结果。' : '';
+  modal(`关闭 ${count} 个重复标签页？`, `${scope}按“${rules[rule]}”匹配。保留当前页和固定页，否则每组保留最靠前的一页。未提交的内容可能丢失。`,
+    [preview], `关闭 ${count} 页`, async () => {
+      const { closed, skipped } = await send('closeDuplicates', { groups, rule });
+      dialog.close();
+      duplicates = false;
+      await refresh();
+      notify(`已关闭 ${closed} 页` + (skipped ? `，跳过 ${skipped} 页` : ''));
+    }, true);
 }
 function save(items) {
   const spaces = library.workspaces.map(s => [s.id, s.name]);
@@ -220,11 +279,105 @@ async function activate(tab) {
   await send('activate', { tab });
   dismiss();
 }
-async function restore(items, active) {
-  const { failed } = await send('restore', { urls: items.map(item => item.url), active });
+async function restore(items, active, removeAfterRestore) {
+  const request = { urls: items.map(item => item.url), active };
+  if (removeAfterRestore) request.removeAfterRestore = removeAfterRestore;
+  const { failed, removed } = await send('restore', request);
   if (active && !failed) return dismiss();
+  if (removed) { workspaceID = null; search.value = ''; }
   dialog.close(); await refresh();
-  notify(failed ? `${failed} 个网页未能打开` : `已在后台打开 ${items.length} 个网页`);
+  if (failed) return notify(`${failed} 个网页未能打开，已保留工作区`);
+  const suffix = removed ? '，已移除工作区' : removeAfterRestore ? '，未移除工作区' : '';
+  notify(`已在后台打开 ${items.length} 个网页${suffix}`);
+}
+function restoreAll(space, results) {
+  const full = results.length === space.pages.length;
+  const label = el('label', 'switch-row', '全部打开成功后移除此工作区');
+  const remove = el('input');
+  remove.type = 'checkbox';
+  label.append(remove);
+  modal(`打开 ${results.length} 个网页？`, '将为当前结果新建后台标签页。', full ? [label] : [], '打开',
+    () => restore(results, false, full && remove.checked ? space : null));
+}
+const stamp = seconds => new Date(seconds * 1000).toLocaleString('zh-CN', { dateStyle: 'short', timeStyle: 'short' });
+async function stash(skipActive) {
+  const { tabs: fresh } = await send('tabs');
+  const items = fresh.filter(tab => !skipActive || !tab.active);
+  if (!items.length || (skipActive && !fresh.some(tab => tab.active))) return notify('没有可暂存的其他标签页');
+  const base = '暂存 · ' + stamp(Date.now() / 1000);
+  let name = base, n = 1;
+  while (library.workspaces.some(space => space.name === name)) name = `${base} (${++n})`;
+  await command('save', { name, pages: items.map(t => ({ title: t.title || t.url, url: t.url })) });
+  search.value = '';
+  render(); list.scrollTop = 0;
+  closeTabs(items, true);
+}
+function setReminder(space) {
+  const date = el('input');
+  date.type = 'datetime-local';
+  date.setAttribute('aria-label', '提醒时间');
+  const initial = new Date(Math.max(Date.now() + 3600000, (space.remindAt || 0) * 1000));
+  date.value = new Date(initial.getTime() - initial.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  async function update(remindAt) {
+    await command('remind', { id: space.id, remindAt });
+    dialog.close(); render(); notify(remindAt ? '已设置恢复提醒' : '已取消提醒');
+  }
+  const controls = [date];
+  if (space.remindAt) controls.push(button('取消提醒', () => update(null)));
+  modal('提醒恢复工作区', '到时在页匣管理界面提醒。若已关闭，会在下次打开时提示，不发送系统通知。', controls, '保存', () => {
+    const time = Date.parse(date.value);
+    if (!(time > Date.now())) throw new Error('请选择将来的时间。');
+    return update(Math.floor(time / 1000));
+  });
+}
+function scheduleReminders() {
+  clearTimeout(reminderTimer);
+  const now = Date.now() / 1000;
+  const due = library.workspaces.filter(s => s.remindAt && s.remindAt <= now);
+  const next = library.workspaces.reduce((t, s) => s.remindAt > now ? Math.min(s.remindAt, t) : t, Infinity);
+  if (next !== Infinity) reminderTimer = setTimeout(render, Math.min(2147483647, Math.ceil((next - now) * 1000)));
+  if (due.length) {
+    navigation.lastElementChild.classList.add('due');
+    const fresh = due.filter(s => !announced.has(s.id + ':' + s.remindAt));
+    if (fresh.length && !dialog.open && !document.hidden) {
+      fresh.forEach(s => announced.add(s.id + ':' + s.remindAt));
+      notify(`有 ${due.length} 个工作区到期，可前往恢复`);
+    }
+  }
+}
+function backupMenu() {
+  const text = el('textarea', 'backup');
+  text.setAttribute('aria-label', '工作区备份');
+  text.spellcheck = false;
+  text.placeholder = '在此粘贴页匣备份 JSON';
+  const file = el('input');
+  file.type = 'file'; file.accept = 'application/json,.json';
+  file.onchange = () => run(async () => {
+    const data = file.files[0];
+    if (!data) return;
+    if (data.size > 5000000) throw new Error('备份文件不能超过 5 MB。');
+    text.value = await data.text();
+  });
+  const exportButton = button('导出备份', () => {
+    const data = JSON.stringify({ format: 'TabNest/1', workspaces: library.workspaces });
+    text.value = data;
+    text.readOnly = true;
+    const link = el('a', 'download', '下载 JSON 文件');
+    link.download = 'TabNest-workspaces.json';
+    link.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+    dialog.addEventListener('close', () => URL.revokeObjectURL(link.href), { once: true });
+    modal('导出工作区', '备份包含完整网址，请妥善保管。如无法下载，可全选复制下方内容。', [text, ...(panel ? [] : [link])], '全选', () => { text.focus(); text.select(); }, false, '完成');
+  });
+  exportButton.disabled = !library.workspaces.length;
+  modal('工作区备份', '可导出全部工作区，或选择文件、粘贴 JSON 导入。导入不会覆盖现有数据，不恢复提醒。',
+    [exportButton, file, text], '导入', async () => {
+      let data;
+      try { data = JSON.parse(text.value); } catch { throw new Error('请提供有效的 JSON 备份。'); }
+      if (data?.format !== 'TabNest/1' || !Array.isArray(data.workspaces) || !data.workspaces.length ||
+          new Blob([text.value]).size > 5000000) throw new Error('请选择非空、5 MB 以内的页匣备份。');
+      await command('importBackup', { backup: data.workspaces });
+      dialog.close(); navigate('spaces'); notify('已导入，重复记录已跳过');
+    });
 }
 function removePage(space, item) {
   modal('从工作区移除？', `“${item.title}”将从“${space.name}”移除，不会关闭 Safari 标签页。`, [], '移除', async () => {
@@ -255,6 +408,7 @@ function row(title, subtitle, action, symbol, extra = null, checked = null) {
   block.append(link);
   if (extra) block.append(extra);
   list.append(block);
+  return block;
 }
 function empty(title, detail) {
   const message = el('div', 'empty');
@@ -262,7 +416,8 @@ function empty(title, detail) {
   list.append(message);
 }
 function renderTabs() {
-  const results = TabList.filter(tabs, search.value, order, duplicates);
+  const rule = library.preferences.duplicateRule;
+  const { results, groups, labels, count: removable } = TabList.listing(tabs, search.value, order, duplicates, rule);
   const picked = tabs.filter(t => selected.has(t.id));
   if (selecting) {
     const all = results.length > 0 && results.every(t => selected.has(t.id));
@@ -277,8 +432,22 @@ function renderTabs() {
   } else {
     const sort = choice([['natural', '原始顺序'], ['host', '按域名'], ['title', '按标题']], order, '排序');
     sort.onchange = () => { order = sort.value; render(); };
-    const filter = button('重复', () => { duplicates = !duplicates; render(); }, '', duplicates ? 'filter on' : 'filter');
-    filter.setAttribute('aria-pressed', String(duplicates));
+    const ordering = el('label', order === 'natural' ? 'ordering' : 'ordering sorted');
+    ordering.title = sort.selectedOptions[0].textContent;
+    ordering.append(icon('sort'), sort);
+    if (groups.length || duplicates) {
+      const filter = button(duplicates ? '显示全部' : '重复项', () => {
+        duplicates = !duplicates;
+        render(); list.scrollTop = 0;
+      }, duplicates ? 'back' : 'layers', 'filter');
+      filter.append(el('span', 'group-count', `${groups.length} 组`));
+      filter.setAttribute('aria-pressed', String(duplicates));
+      filter.setAttribute('aria-label', duplicates ? '显示全部' : `重复项 ${groups.length} 组`);
+      const clean = button(removable ? `关闭重复项 · ${removable} 页` : '无需关闭',
+        () => reviewDuplicates(groups, removable, rule), 'trash', 'clean');
+      clean.disabled = !removable;
+      summaryBar.append(filter, clean);
+    }
     const count = results.length === tabs.length ? `${tabs.length} 项` : `${results.length} / ${tabs.length} 项`;
     const scope = button(count, () => {
       const detail = unavailable ? ` Safari 另有 ${unavailable} 项未返回网址，请检查网站权限。` : '';
@@ -289,7 +458,8 @@ function renderTabs() {
     }, '', 'count scope');
     scope.setAttribute('aria-label', `当前窗口：${count}，查看统计范围`);
     if (unavailable) scope.append(el('span', 'warning', 'ⓘ'));
-    tools.append(scope, filter, sort, button('选择', () => { selecting = true; render(); }));
+    counter.append(scope);
+    tools.append(ordering, button('选择', () => { selecting = true; render(); }, 'check', 'choose'));
   }
   for (const tab of results) {
     const host = TabList.host(tab.url);
@@ -298,8 +468,13 @@ function renderTabs() {
       if (selected.has(tab.id)) selected.delete(tab.id); else selected.add(tab.id);
       render();
     };
-    const badge = tab.active ? el('span', 'badge', '当前') : tab.pinned ? el('span', 'badge', '固定') : null;
-    row(tab.title || host, host, action, host, badge, selecting ? selected.has(tab.id) : null);
+    const plan = labels.get(tab.id);
+    const status = tab.active ? '当前' : tab.pinned ? '固定' : '';
+    const text = !selecting && plan ? [status, plan].filter(Boolean).join(' · ') : status;
+    const badge = text ? el('span', 'badge', text) : null;
+    const path = new URL(tab.url).pathname;
+    const block = row(tab.title || host, host + (path === '/' ? '' : path), action, host, badge, selecting ? selected.has(tab.id) : null);
+    if (plan && !selecting) block.className = plan === '保留' ? 'retain' : 'discard';
   }
   if (!results.length) empty(tabs.length ? '没有匹配的标签页' : '暂无可管理的标签页',
     tabs.length ? '试试其他关键词或取消重复筛选。' : '仅列出当前窗口可读取的普通网页。请检查 Safari 扩展的网站权限。');
@@ -308,9 +483,10 @@ function renderSpaces() {
   const space = current();
   if (space) {
     const results = space.pages.filter(item => TabList.matches(item, search.value));
-    tools.append(button('工作区', () => navigate('spaces'), 'back'), el('strong', 'space-name', space.name));
+    tools.append(button('工作区', () => navigate('spaces'), 'back'), el('strong', 'space-name', space.name),
+      button(space.remindAt ? '改提醒' : '提醒', () => setReminder(space)));
     if (results.length) {
-      tools.append(button('批量打开', () => modal(`打开 ${results.length} 个网页？`, '将为当前结果新建后台标签页。', [], '打开', () => restore(results, false))));
+      tools.append(button('批量打开', () => restoreAll(space, results)));
     } else empty('没有网页', '可从当前标签中选择并保存网页。');
     for (const item of results) {
       row(item.title || item.url, item.url, () => restore([item], true), TabList.host(item.url),
@@ -318,9 +494,18 @@ function renderSpaces() {
     }
   } else {
     const results = library.workspaces.filter(s => TabList.matches(s, search.value) || s.pages.some(p => TabList.matches(p, search.value)));
-    tools.append(el('span', 'count', `${results.length} 个工作区`), button('新建', () => save([]), 'plus'));
+    tools.append(el('span', 'count', `${results.length} 个工作区`), button('备份', backupMenu), button('新建', () => save([]), 'plus'));
+    if (tabs.length && !search.value.trim()) {
+      summaryBar.append(button('暂存全部', () => stash(false), 'folder'));
+      if (tabs.length > 1 && tabs.some(t => t.active)) {
+        summaryBar.append(button('暂存其他标签', () => stash(true), '', 'clean'));
+      }
+    }
     for (const item of results) {
-      row(item.name, `${item.pages.length} 个网页`, () => navigate('spaces', item.id), null, icon('arrow'));
+      const time = item.remindAt ? `提醒 ${stamp(item.remindAt)}` : item.savedAt ? stamp(item.savedAt) : '';
+      const due = item.remindAt && item.remindAt * 1000 <= Date.now();
+      row(item.name, `${item.pages.length} 个网页${time ? ' · ' + time : ''}`, () => navigate('spaces', item.id), null,
+        due ? el('span', 'badge', '待恢复') : icon('arrow'));
     }
     if (!results.length) empty(search.value ? '未找到工作区' : '还没有工作区', '从“当前标签”中选择网页，保存后可在这里找回。');
   }
@@ -328,10 +513,13 @@ function renderSpaces() {
 function render() {
   const y = list.scrollTop;
   const isTabs = activeView === 'tabs';
-  search.placeholder = isTabs ? '搜索标题或网址' : current() ? '搜索已保存网页' : '搜索工作区或网页';
+  search.placeholder = isTabs ? (page ? '搜索标题或网址' : '搜索标签页') : current() ? '搜索已保存网页' : '搜索工作区或网页';
   navigation.replaceChildren(button('当前标签', () => navigate('tabs'), '', isTabs ? 'active' : ''),
     button('工作区', () => navigate('spaces'), '', isTabs ? '' : 'active'));
+  toolbar.classList.toggle('stacked', !isTabs || selecting);
+  scheduleReminders();
   list.replaceChildren(); tools.replaceChildren(); footer.replaceChildren();
+  counter.replaceChildren(); summaryBar.replaceChildren();
   if (isTabs) renderTabs(); else renderSpaces();
   list.scrollTop = y;
 }
@@ -409,6 +597,7 @@ if (page) {
 boot();
 return () => {
   clearTimeout(toastTimer);
+  clearTimeout(reminderTimer);
   clearTimeout(refreshTimer);
   document.removeEventListener('visibilitychange', onVisible);
 };

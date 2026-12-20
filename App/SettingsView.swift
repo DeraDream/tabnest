@@ -35,6 +35,7 @@ struct SettingsView: View {
             } footer: {
                 Text("只在已授权的普通网页显示。可上下拖动，长按可对当前网站隐藏。更改后可刷新网页生效。")
             }
+            DuplicateSettings()
             if !prefs.hiddenHosts.isEmpty {
                 Section("已隐藏的网站") {
                     ForEach(prefs.hiddenHosts, id: \.self) { host in
@@ -52,6 +53,53 @@ struct SettingsView: View {
                 Text("工作区仅保存在本机。保存的是网页标题和完整网址，不含浏览历史、表单或页面进度。网址可能包含敏感信息。")
             }
         }.navigationTitle("设置")
+    }
+}
+
+private struct DuplicateSettings: View {
+    @EnvironmentObject private var model: LibraryModel
+
+    var body: some View {
+        let prefs = model.library.preferences
+        Section {
+            Picker("发现重复时", selection: Binding(get: { prefs.duplicateMode }, set: {
+                model.send(Command(action: .configure, duplicateMode: $0))
+            })) {
+                Text("提醒").tag(Preferences.DuplicateMode.prompt)
+                Text("自动切换").tag(Preferences.DuplicateMode.switchOnly)
+                Text("不处理").tag(Preferences.DuplicateMode.off)
+            }.pickerStyle(.segmented)
+            Picker("匹配规则", selection: Binding(get: { prefs.duplicateRule }, set: {
+                model.send(Command(action: .configure, duplicateRule: $0))
+            })) {
+                Text("完整网址").tag(Preferences.DuplicateRule.exact)
+                Text("忽略锚点").tag(Preferences.DuplicateRule.ignoreFragment)
+                Text("忽略常见追踪参数").tag(Preferences.DuplicateRule.ignoreTracking)
+            }
+            if prefs.duplicateMode == .prompt {
+                Picker("提醒停留时间", selection: Binding(get: { prefs.reminderSeconds }, set: {
+                    model.send(Command(action: .configure, reminderSeconds: $0))
+                })) {
+                    ForEach([3, 5, 10], id: \.self) { Text("\($0) 秒").tag($0) }
+                    Text("手动关闭").tag(0)
+                }
+            }
+            if !prefs.mutedHosts.isEmpty {
+                NavigationLink("已排除的网站（\(prefs.mutedHosts.count)）") {
+                    List(prefs.mutedHosts, id: \.self) { host in
+                        HStack {
+                            Text(host)
+                            Spacer()
+                            Button("恢复") { model.send(Command(action: .configure, unmuteHost: host)) }
+                        }
+                    }.navigationTitle("已排除的网站")
+                }
+            }
+        } header: {
+            Text("重复标签页")
+        } footer: {
+            Text("自动切换会保留两个标签页，不会自动关闭。匹配规则也用于手动筛选，不影响工作区。")
+        }
     }
 }
 

@@ -70,7 +70,7 @@ struct WorkspaceList: View {
                     VStack(alignment: .leading, spacing: 14) {
                         Image(systemName: "rectangle.stack.badge.plus").font(.largeTitle).foregroundStyle(Color.lagoon)
                         Text("把打开的网页收进工作区").font(.headline)
-                        Text("在 Safari 中打开页匣，选择要保留的标签页并保存。之后就能在这里找到它们。")
+                        Text("在 Safari 的页匣中打开“工作区”，可快速暂存所有标签页，也可以手动选择要保留的网页。")
                             .font(.subheadline).foregroundStyle(.secondary)
                         Button("新建工作区") { name = ""; naming = true }
                             .buttonStyle(.borderedProminent)
@@ -90,8 +90,13 @@ struct WorkspaceList: View {
                                     .frame(width: 46, height: 46).background(Color.lagoon.opacity(0.1), in: RoundedRectangle(cornerRadius: 14))
                                 VStack(alignment: .leading, spacing: 5) {
                                     Text(workspace.name).font(.headline).lineLimit(1)
-                                    Text(workspace.pages.first?.webURL?.host ?? "暂无网页")
-                                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                    if let saved = workspace.savedAt {
+                                        Text(Date(timeIntervalSince1970: Double(saved)), format: .dateTime.month().day().hour().minute())
+                                            .font(.caption).foregroundStyle(.secondary)
+                                    } else {
+                                        Text(workspace.pages.first?.webURL?.host ?? "暂无网页")
+                                            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                    }
                                 }
                                 Spacer()
                                 Text("\(workspace.pages.count)").monospacedDigit().foregroundStyle(.secondary)
