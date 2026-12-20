@@ -22,7 +22,7 @@ https://raw.githubusercontent.com/DeraDream/tabnest/source/source.json
 
 ## 用 Xcode 运行
 
-1. 在 Mac 上使用 Xcode 16 或更新版本打开 `TabNest.xcodeproj`，选择 **TabNest** scheme。
+1. 在 Mac 上使用 Xcode 26.2 或更新版本打开 `TabNest.xcodeproj`，选择 **TabNest** scheme。
 2. 编辑 `Config.xcconfig`，将 `BASE_BUNDLE_ID` 改成自己的唯一标识，例如 `net.yourname.TabNest`。主 App、扩展和共享容器的标识会依次为 `net.yourname.TabNest`、`net.yourname.TabNest.Extension` 和 `group.net.yourname.TabNest`。
 3. 在 **TabNest** 和 **TabNestExtension** 两个 target 的 **Signing & Capabilities** 选择同一开发团队。确保团队支持 App Groups、已注册共享组，且两份签名配置均包含上一步的同一 App Group。`Shared/TabNest.entitlements` 和两个 Info.plist 均使用 `SHARED_GROUP`，不要只改一端。
 4. 选择 iPhone 运行。打开页匣，进入“设置”，选择 **弹窗** 或 **独立页面**，可设置悬浮按钮的显示、贴边方向。
@@ -31,6 +31,8 @@ https://raw.githubusercontent.com/DeraDream/tabnest/source/source.json
 若出现“共享容器不可用”，检查签名中的 `com.apple.security.application-groups` 与两个 Info.plist 的 `SharedGroup` 是否同时解析为同一实际组名。Safari 将 `sendNativeMessage` 路由到捆绑的扩展处理器，不需要安装额外的 Native Messaging Host。
 
 ## 如何使用
+
+- **启用页匣**：轻点引导页的设置按钮。iOS 26.2+ 使用 SafariServices 直达已安装扩展的详情，并在返回 App 时查询启用状态。旧版 iOS 尝试打开 Safari 设置，若仅打开系统或页匣设置，请返回设置首页并按按钮下的路径操作。是否允许访问某个网站仍需单独确认。
 
 - **弹窗**：网页悬浮按钮在网页内展开底部面板；点遮罩、关闭或下划标题栏收起。Safari 扩展菜单则使用系统弹窗。网站阻止嵌入或面板未能初始化时，悬浮入口尝试改开管理页。
 - **独立页面**：尝试复用当前窗口中的管理标签页。弹窗右上的展开按钮可临时切换到管理页；查询、选择和滚动位置通过一次性内存令牌传递，后台被系统回收或超时后可能丢失。设置也可在扩展右上角的调节按钮中修改。

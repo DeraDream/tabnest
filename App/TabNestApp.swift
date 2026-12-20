@@ -30,7 +30,7 @@ struct TabNestApp: App {
     var body: some Scene {
         WindowGroup {
             if LibraryStore.groupDirectory == nil {
-                NavigationStack { SetupGuide() }.tint(.lagoon)
+                NavigationStack { SetupGuide().toolbar(.hidden, for: .navigationBar) }.tint(.lagoon)
             } else {
                 libraryTabs
             }

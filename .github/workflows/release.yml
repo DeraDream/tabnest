@@ -7,6 +7,10 @@ on:
         description: 'Release version (for example 1.0.1, without v)'
         required: true
         type: string
+      notes:
+        description: 'What changed in this version (shown in the feed and release)'
+        required: false
+        type: string
   push:
     tags: ['v*.*.*']
 
@@ -22,7 +26,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Check version and run tests
         env:
           INPUT_VERSION: ${{ inputs.version }}
@@ -34,6 +38,7 @@ jobs:
             echo "Release v$version already exists. Choose a new version."; exit 1
           fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
+          sudo xcode-select -s /Applications/Xcode_26.3.app/Contents/Developer
           xcodebuild -version
           bash Tests/run.sh
       - name: Build and verify arm64 App + Safari extension
@@ -41,12 +46,13 @@ jobs:
       - name: Generate source and publish release assets
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_NOTES: ${{ inputs.notes }}
         run: |
           python3 Scripts/source.py "$VERSION"
           cp App/Assets.xcassets/AppIcon.appiconset/AppIcon.png dist/icon.png
           gh release create "v$VERSION" --target "$GITHUB_SHA" --latest \
             --title "页匣 · TabNest $VERSION" \
-            --notes "iOS 17+。IPA 需由侧载工具重签，请保留 Safari 扩展和 App Groups。订阅地址：https://raw.githubusercontent.com/$GITHUB_REPOSITORY/source/source.json" \
+            --notes "$RELEASE_NOTES"$'\n\n'"iOS 17+。IPA 需由侧载工具重签，请保留 Safari 扩展和 App Groups。订阅地址：https://raw.githubusercontent.com/$GITHUB_REPOSITORY/source/source.json" \
             dist/TabNest.ipa dist/source.json dist/SHA256SUMS dist/icon.png
       - name: Update stable subscription after assets are public
         run: |

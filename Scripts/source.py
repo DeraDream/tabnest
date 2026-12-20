@@ -37,7 +37,8 @@ def generate(ipa, repository, expected_version):
     current = {
         'version': version, 'buildVersion': info['CFBundleVersion'],
         'date': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
-        'localizedDescription': description, 'downloadURL': f'{assets}/{ipa.name}',
+        'localizedDescription': os.getenv('RELEASE_NOTES', '').strip() or description,
+        'downloadURL': f'{assets}/{ipa.name}',
         'minOSVersion': info['MinimumOSVersion'], 'size': ipa.stat().st_size, 'sha256': digest,
     }
     listing = {
@@ -46,7 +47,7 @@ def generate(ipa, repository, expected_version):
         'iconURL': icon, 'tintColor': '087F73', 'category': 'utilities', 'versions': [current],
         'appPermissions': {'entitlements': [{'name': 'com.apple.security.application-groups'}], 'privacy': []},
         # Older clients read the current version's metadata directly from the app.
-        'version': version, 'versionDate': current['date'], 'versionDescription': description,
+        'version': version, 'versionDate': current['date'], 'versionDescription': current['localizedDescription'],
         'downloadURL': current['downloadURL'], 'size': current['size'], 'screenshotURLs': [],
     }
     return {'name': 'TabNest · 页匣', 'identifier': identifier + '.source', 'website': site,
